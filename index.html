@@ -55,6 +55,7 @@ a.btn{color:inherit;text-decoration:none}
 /* weather band */
 .wx{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:end;padding:6px 0 16px}
 .wx .t{font-family:Archivo,sans-serif;font-weight:800;font-size:clamp(56px,12vw,88px);line-height:.9;letter-spacing:-.04em}
+.wx .lo{font-size:.5em;color:var(--mute);letter-spacing:-.02em}
 .wx .d{font-size:15px;color:var(--mute)}
 .wx .d strong{color:var(--ink);font-weight:600}
 .brief{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--panel);border-radius:18px;padding:14px 16px;margin:0 0 16px}.brief p{margin-top:4px;font-size:15px}.brief .btn{min-width:96px}
@@ -243,11 +244,11 @@ async function loadWeather(force){
   if(fresh&&!force)return;
   wxLoading=true;
   try{
-    const u='https://api.open-meteo.com/v1/forecast?latitude='+S.place.lat+'&longitude='+S.place.lon+'&hourly=apparent_temperature,temperature_2m,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&timezone=auto&forecast_days=3';
+    const u='https://api.open-meteo.com/v1/forecast?latitude='+S.place.lat+'&longitude='+S.place.lon+'&hourly=apparent_temperature,temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&timezone=auto&forecast_days=3';
     const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
     const days={};
     j.daily.time.forEach((d,i)=>{days[d]={code:j.daily.weather_code[i],max:j.daily.temperature_2m_max[i],min:j.daily.temperature_2m_min[i],rain:j.daily.precipitation_probability_max[i]??0,wind:j.daily.wind_speed_10m_max[i]??0,hours:{}}});
-    j.hourly.time.forEach((t,i)=>{const d=t.slice(0,10),h=+t.slice(11,13);if(days[d])days[d].hours[h]={feel:j.hourly.apparent_temperature[i],temp:j.hourly.temperature_2m[i],rain:j.hourly.precipitation_probability[i]??0}});
+    j.hourly.time.forEach((t,i)=>{const d=t.slice(0,10),h=+t.slice(11,13);if(days[d])days[d].hours[h]={feel:j.hourly.apparent_temperature[i],temp:j.hourly.temperature_2m[i],rain:j.hourly.precipitation_probability[i]??0,code:j.hourly.weather_code?j.hourly.weather_code[i]:null}});
     WX={key:S.place.lat+','+S.place.lon,at:Date.now(),days};LS.set('wx',WX);wxErr=null;
   }catch(e){wxErr='Live weather could not load, so you can enter it by hand.'}
   wxLoading=false;
@@ -258,8 +259,15 @@ function dayWeather(k){
   if(d&&!m){
     const hm=d.hours[S.morningHour]||{},he=d.hours[S.leaveHour]||{};
     let rain=0;for(let h=S.morningHour;h<=S.leaveHour;h++)rain=Math.max(rain,(d.hours[h]||{}).rain||0);
-    const tM=hm.feel??d.min,tE=he.feel??d.max;
-    return {src:'live',t:Math.round(Math.min(tM,tE)),tM:Math.round(tM),tE:Math.round(tE),max:Math.round(d.max),min:Math.round(d.min),rain,wind:Math.round(d.wind),txt:WMO[d.code]||''}
+    const aM=hm.temp??d.min,aE=he.temp??d.max,fM=hm.feel??aM,fE=he.feel??aE;
+    /* decisions use a blend of real and feels-like temperature; feels-like alone runs cold on humid, still mornings */
+    const bM=(aM+fM)/2,bE=(aE+fE)/2;
+    /* the daily code is the worst hour (often early fog); describe the working day instead */
+    const cnt={};for(let h=S.morningHour;h<=S.leaveHour;h++){const c=(d.hours[h]||{}).code;if(c!=null)cnt[c]=(cnt[c]||0)+1}
+    const sev=Object.keys(cnt).filter(c=>c>=51).sort((a,b)=>cnt[b]-cnt[a])[0];
+    const common=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
+    const code=sev&&cnt[sev]>=2?sev:common??d.code;
+    return {src:'live',t:Math.round(Math.min(bM,bE)),aM:Math.round(aM),aE:Math.round(aE),tM:Math.round(fM),tE:Math.round(fE),max:Math.round(d.max),min:Math.round(d.min),rain,wind:Math.round(d.wind),txt:WMO[code]||''}
   }
   if(m)return {src:'manual',t:m.t,tM:m.t,tE:m.t,rain:m.rain?70:0,txt:m.rain?'Rain expected':'',wind:0};
   return null;
@@ -323,7 +331,7 @@ const listNames=o=>{const ids=o.ids;const n=['top','bottom','layer','outer','sho
 function briefing(k,p){const w=dayWeather(k),isT=k===dkey(),n=needs(w);const s=[];
   const h=new Date().getHours();s.push(isT?(h<12?'Good morning.':h<18?'Good afternoon.':'Good evening.'):'Here is tomorrow.');
   if(w){const place=S.place&&w.src==='live'?' in '+S.place.name.split(',')[0]:'';
-    if(w.src==='live')s.push(`${isT?'Today':'Tomorrow'}${place}: ${w.txt.toLowerCase()||'mixed weather'}. It will feel like ${w.tM} degrees when you leave at ${fmtH(S.morningHour)}, and ${w.tE} degrees at ${fmtH(S.leaveHour)}.`);
+    if(w.src==='live')s.push(`${isT?'Today':'Tomorrow'}${place}: ${w.txt.toLowerCase()||'mixed weather'}, between ${w.min} and ${w.max} degrees. About ${w.aM} degrees when you leave at ${fmtH(S.morningHour)}, feeling like ${w.tM}, and ${w.aE} degrees at ${fmtH(S.leaveHour)}.`);
     else s.push(`${isT?'Today':'Tomorrow'}: about ${w.t} degrees${w.rain>=50?' with rain':''}.`);
     if(w.rain>=50)s.push(`Rain is likely, ${w.rain} percent, so take a waterproof jacket.`);else if(w.rain>=25)s.push(`Small chance of rain, ${w.rain} percent.`);
     if(w.wind>=30)s.push('It will be windy.');
@@ -437,7 +445,7 @@ function vToday(){
   if(p&&worn&&worn.outfit!=null)p.sel=worn.outfit;
   const o=p&&p.outfits[p.sel]||p&&p.outfits[0];
   const showAsk=dayView==='tomorrow';
-  const wxHtml=w?`<div class="t">${w.t}°</div><div class="d"><strong>${esc(w.txt)}</strong>${w.src==='live'?`<br>Feels ${w.tM}° at ${fmtH(S.morningHour)}, ${w.tE}° at ${fmtH(S.leaveHour)}${w.rain?` · rain ${w.rain}%`:''}${w.wind>=30?` · windy ${w.wind} km/h`:''}<br>${esc(S.place.name)}`:'<br>Entered by hand'} <button class="btn sm ghost" id="wx-edit" style="margin-top:6px">${w.src==='live'?'Override':'Change'}</button></div>`
+  const wxHtml=w?`<div class="t">${w.src==='live'?w.max+'°<span class="lo">/'+w.min+'°</span>':w.t+'°'}</div><div class="d"><strong>${esc(w.txt)}</strong>${w.src==='live'?`<br>${w.aM}° at ${fmtH(S.morningHour)} (feels ${w.tM}°), ${w.aE}° at ${fmtH(S.leaveHour)} (feels ${w.tE}°)${w.rain?` · rain ${w.rain}%`:''}${w.wind>=30?` · windy ${w.wind} km/h`:''}<br>${esc(S.place.name)}`:'<br>Entered by hand'} <button class="btn sm ghost" id="wx-edit" style="margin-top:6px">${w.src==='live'?'Override':'Change'}</button></div>`
     :`<div class="d" style="grid-column:1/-1">${S.place?(wxLoading?'Loading weather…':esc(wxErr||'No forecast for this day yet.')):'Set your workplace in Settings to get the forecast.'} <button class="btn sm ghost" id="wx-edit">Enter weather</button>${S.place?'':' <a class="btn sm" href="#setup">Set workplace</a>'}</div>`;
   el.innerHTML=`
   <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="seg" role="group" aria-label="Day"><button aria-pressed="${dayView==='today'}" data-day="today">Today</button><button aria-pressed="${dayView==='tomorrow'}" data-day="tomorrow">Tomorrow</button></div></div>
@@ -570,7 +578,7 @@ function vSetup(){
     <p class="muted small">A web page can't ring like an alarm. Reminders show while the app is open or in a background tab. For a dependable wake-up, add this page to your home screen and open it when your phone alarm goes off.</p></section>
   <section class="sec"><h2>Open with your alarm</h2><p class="muted small">A website can't replace your phone's alarm, but your alarm can open this app as soon as you turn it off.</p>
     <p class="small"><strong>iPhone:</strong> Shortcuts app → Automation → New → Alarm → "Is Stopped" → Run Immediately → add action "Open URLs" with this page's address.</p>
-    <p class="small"><strong>Android:</strong> Samsung "Modes and Routines", or the free MacroDroid app, with the trigger "Alarm dismissed" and the action "Open website" with this page's address.</p>
+    <p class="small"><strong>Android (Xiaomi and others):</strong> in the free MacroDroid app, add a macro with the trigger Date/Time → "Day/Time" set to your alarm time and work days, and the action "Open website" with this page's address. The app then opens on its own when your alarm rings.</p>
     <p class="small muted">Then tap Listen to hear the weather and your three choices.</p></section>
   <section class="sec"><h2>Backup</h2><p class="muted small">Your closet is stored only in this browser. Save a backup now and then, and use it to move to another device.</p>
     <div class="row"><button class="btn" id="exp">Save backup file</button><button class="btn" id="impb">Restore from backup</button></div></section>
