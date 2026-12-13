@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Closet</title>
-<meta name="claude:search" content="A personal morning outfit planner. You photograph each clothing item, the app cuts out the background, then each morning it suggests a work outfit from clean clothes that suits the day's weather, with a more professional alternative. It tracks wears so dirty items are skipped until laundry is done. Looks like a clean wardrobe app with garment cut-outs on soft grey panels and a bright orange accent.">
+<meta name="claude:search" content="A personal morning outfit planner. You photograph each clothing item, the app cuts out the background, then each morning it suggests a work outfit from clean clothes that suits the day's weather, with a more professional alternative and a spoken weather briefing. It tracks wears so dirty items are skipped until laundry is done. Looks like a clean wardrobe app with garment cut-outs on soft grey panels and a bright orange accent.">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -57,6 +57,7 @@ a.btn{color:inherit;text-decoration:none}
 .wx .t{font-family:Archivo,sans-serif;font-weight:800;font-size:clamp(56px,12vw,88px);line-height:.9;letter-spacing:-.04em}
 .wx .d{font-size:15px;color:var(--mute)}
 .wx .d strong{color:var(--ink);font-weight:600}
+.brief{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--panel);border-radius:18px;padding:14px 16px;margin:0 0 16px}.brief p{margin-top:4px;font-size:15px}.brief .btn{min-width:96px}
 .seg{display:inline-flex;background:var(--panel);border-radius:12px;padding:4px;gap:4px}
 .seg button{min-height:38px;padding:0 14px;border-radius:9px;font-weight:600;font-size:15px;color:var(--mute)}
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
@@ -318,6 +319,25 @@ function planValid(p,k){if(!p)return false;
   return p.outfits.every((o,i)=>Object.values(o.ids).filter(Boolean).every(id=>{const it=byId(id);return it&&(!it.dirty||(worn&&worn.ids.includes(id)))}))}
 function getPlan(k){let p=ST.plan[k];if(!planValid(p,k)){p=makePlan(k,p?p.shuffle:0);ST.plan[k]=p;
   for(const d of Object.keys(ST.plan))if(daysBetween(d,dkey())>3)delete ST.plan[d];saveST()}return p}
+const listNames=o=>{const ids=o.ids;const n=['top','bottom','layer','outer','shoes'].map(k=>ids[k]&&byId(ids[k])).filter(Boolean).map(i=>i.name.toLowerCase());return n.length>1?n.slice(0,-1).join(', ')+' and '+n[n.length-1]:n[0]||''};
+function briefing(k,p){const w=dayWeather(k),isT=k===dkey(),n=needs(w);const s=[];
+  const h=new Date().getHours();s.push(isT?(h<12?'Good morning.':h<18?'Good afternoon.':'Good evening.'):'Here is tomorrow.');
+  if(w){const place=S.place&&w.src==='live'?' in '+S.place.name.split(',')[0]:'';
+    if(w.src==='live')s.push(`${isT?'Today':'Tomorrow'}${place}: ${w.txt.toLowerCase()||'mixed weather'}. It will feel like ${w.tM} degrees when you leave at ${fmtH(S.morningHour)}, and ${w.tE} degrees at ${fmtH(S.leaveHour)}.`);
+    else s.push(`${isT?'Today':'Tomorrow'}: about ${w.t} degrees${w.rain>=50?' with rain':''}.`);
+    if(w.rain>=50)s.push(`Rain is likely, ${w.rain} percent, so take a waterproof jacket.`);else if(w.rain>=25)s.push(`Small chance of rain, ${w.rain} percent.`);
+    if(w.wind>=30)s.push('It will be windy.');
+    s.push(n.outer?'It is cold enough for a jacket.':n.layer?'Bring a layer for the cool part of the day.':w.t>=24?'It is warm, so dress light.':'No extra layer needed.');}
+  else s.push('No forecast yet.');
+  if(ST.important[k])s.push(`You marked ${isT?'today':'tomorrow'} as important, so the main pick is the professional one.`);
+  if(p&&p.outfits.length){const lab={main:'Main pick',promain:'Main pick',alt:'Option two',pro:'More professional',casual:'More relaxed'};
+    p.outfits.forEach((o,i)=>s.push(`${i===0?'Main pick':i===1?'Option two':'Option three'}${o.kind==='pro'?', more professional':o.kind==='casual'?', more relaxed':''}: ${listNames(o)}.`))}
+  return s}
+let speaking=false;
+function speak(lines,btn){try{const ss=window.speechSynthesis;if(!ss){toast('Read-aloud is not available in this browser');return}
+  if(speaking){ss.cancel();speaking=false;btn&&(btn.textContent='Listen');return}
+  ss.cancel();const u=new SpeechSynthesisUtterance(lines.join(' '));const v=ss.getVoices().find(v=>/^en/i.test(v.lang)&&/natural|google|samantha|daniel|premium|enhanced/i.test(v.name))||ss.getVoices().find(v=>/^en/i.test(v.lang));if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=1;
+  u.onend=u.onerror=()=>{speaking=false;btn&&(btn.textContent='Listen')};speaking=true;btn&&(btn.textContent='Stop');ss.speak(u)}catch{toast('Read-aloud is not available in this browser')}}
 function reason(o,w){const n=needs(w);const r=[];
   if(w){if(n.outer&&n.rain)r.push('rain likely, so a jacket');else if(n.outer)r.push('cold, so outerwear');if(n.layer)r.push('cool, so a layer');if(!n.layer&&!n.outer)r.push(w.t>=22?'warm, so light pieces':'mild, no layer needed')}
   const cols=['top','bottom','layer','outer'].map(k=>o.ids[k]).filter(Boolean).map(id=>byId(id).color);const h=harmony(cols);
@@ -422,6 +442,7 @@ function vToday(){
   el.innerHTML=`
   <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="seg" role="group" aria-label="Day"><button aria-pressed="${dayView==='today'}" data-day="today">Today</button><button aria-pressed="${dayView==='tomorrow'}" data-day="tomorrow">Tomorrow</button></div></div>
   <section class="wx">${wxHtml}</section>
+  ${p?`<section class="brief"><div><h3>${dayView==='today'?'Your morning briefing':'Tomorrow\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1,-p.outfits.length).join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
   <div class="stage">
     <div>
       ${o?`<div class="board"><div class="lab"><span class="tag ${KIND[o.kind][1]}">${KIND[o.kind][0]}</span><span class="small muted">Tap an item to swap it</span></div>
@@ -441,6 +462,7 @@ function vToday(){
   el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{dayView=b.dataset.day;render()});
   el.querySelectorAll('[data-imp]').forEach(b=>b.onclick=()=>{if(p)p.locked=false;if(b.dataset.imp==='1')ST.important[k]=true;else delete ST.important[k];saveST();render()});
   el.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{p.sel=+b.dataset.sel;saveST();render()});
+  const ls=$('#listen');ls&&(ls.onclick=()=>speak(briefing(k,p),ls));
   const we=$('#wx-edit');we&&(we.onclick=()=>openWx(k,w));
   const sh=$('#shuffle');sh&&(sh.onclick=()=>{ST.plan[k]=makePlan(k,(p.shuffle||0)+1);saveST();render()});
   const ul=$('#unlock');ul&&(ul.onclick=()=>{p.locked=false;saveST();render()});
@@ -537,23 +559,34 @@ function vLaundry(){
 function vSetup(){
   const hours=Array.from({length:24},(_,h)=>h);const hs=(id,v)=>`<select id="${id}">${hours.map(h=>`<option value="${h}" ${h===v?'selected':''}>${fmtH(h)}</option>`).join('')}</select>`;
   $('#view').innerHTML=`<h1 style="margin-bottom:10px">Settings</h1>
-  <section class="sec"><h2>Workplace</h2><p class="muted small">The forecast comes from Open-Meteo (free, no account) for this place.</p>
+  <section class="sec"><h2>Workplace</h2><p class="muted small">The forecast comes from Open-Meteo (free, no account) for this place. Search covers towns and areas, such as Sala Al Jadida or Technopolis Rabat.</p>
     <p>${S.place?`<strong>${esc(S.place.name)}</strong>`:'<span class="muted">Not set</span>'}</p>
-    <form id="geo" class="row"><input type="search" id="g-q" placeholder="Search a city or town" style="flex:1 1 220px"><button class="btn dark">Search</button></form><div class="res" id="g-res"></div></section>
+    <form id="geo" class="row"><input type="search" id="g-q" placeholder="Search a city or town" style="flex:1 1 220px"><button class="btn dark">Search</button></form><div class="row"><button class="btn ghost" id="g-here" type="button">Use my current location</button><span class="muted small">Tap this while you're at work for the exact spot.</span></div><div class="res" id="g-res"></div></section>
   <section class="sec"><h2>Your day</h2><div class="lim">
     <label class="f">Leave for work${hs('h-m',S.morningHour)}</label><label class="f">Head home${hs('h-l',S.leaveHour)}</label><label class="f">Evening question${hs('h-e',S.eveningHour)}</label></div>
     <p class="muted small">Layers and jackets are picked for the colder of the two commute times. After the evening time, the app shows tomorrow and asks if it's important.</p></section>
   <section class="sec"><h2>Wears before dirty</h2><div class="lim">${Object.entries(TYPES).map(([k,v])=>`<label class="f">${v.label}<input type="number" min="0" max="99" inputmode="numeric" data-lim="${k}" value="${S.limits[k]}"></label>`).join('')}</div><p class="muted small">0 means it never goes in the laundry (useful for shoes).</p></section>
   <section class="sec"><h2>Reminders</h2><label class="sw2"><input type="checkbox" id="rem" ${S.remind?'checked':''}> Notify me at leave time and at the evening question</label>
     <p class="muted small">A web page can't ring like an alarm. Reminders show while the app is open or in a background tab. For a dependable wake-up, add this page to your home screen and open it when your phone alarm goes off.</p></section>
+  <section class="sec"><h2>Open with your alarm</h2><p class="muted small">A website can't replace your phone's alarm, but your alarm can open this app as soon as you turn it off.</p>
+    <p class="small"><strong>iPhone:</strong> Shortcuts app → Automation → New → Alarm → "Is Stopped" → Run Immediately → add action "Open URLs" with this page's address.</p>
+    <p class="small"><strong>Android:</strong> Samsung "Modes and Routines", or the free MacroDroid app, with the trigger "Alarm dismissed" and the action "Open website" with this page's address.</p>
+    <p class="small muted">Then tap Listen to hear the weather and your three choices.</p></section>
   <section class="sec"><h2>Backup</h2><p class="muted small">Your closet is stored only in this browser. Save a backup now and then, and use it to move to another device.</p>
     <div class="row"><button class="btn" id="exp">Save backup file</button><button class="btn" id="impb">Restore from backup</button></div></section>
   <section class="sec"><h2>Data</h2><div class="row">${items.some(i=>i.sample)?'<button class="btn" id="rms">Remove sample items</button>':'<button class="btn" id="ads">Add sample items</button>'}<button class="btn ghost" id="wipe">Delete everything</button></div></section>`;
+  const setPlace=async(name,lat,lon)=>{S.place={name,lat:+(+lat).toFixed(3),lon:+(+lon).toFixed(3)};saveS();ST.plan={};saveST();toast('Workplace set: '+name);render();await loadWeather(true);render()};
   $('#geo').onsubmit=async e=>{e.preventDefault();const q=$('#g-q').value.trim();if(!q)return;const r=$('#g-res');r.innerHTML='<p class="muted small">Searching…</p>';
-    try{const j=await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name='+encodeURIComponent(q))).json();
-      const res=j.results||[];r.innerHTML=res.length?res.map((p,i)=>`<button data-g="${i}">${esc(p.name)}<span class="muted small"> · ${esc([p.admin1,p.country].filter(Boolean).join(', '))}</span></button>`).join(''):'<p class="muted small">No place found.</p>';
-      r.querySelectorAll('[data-g]').forEach(b=>b.onclick=async()=>{const p=res[+b.dataset.g];S.place={name:[p.name,p.country].filter(Boolean).join(', '),lat:+p.latitude.toFixed(3),lon:+p.longitude.toFixed(3)};saveS();ST.plan={};saveST();toast('Workplace set');render();await loadWeather(true);render()})}
-    catch{r.innerHTML='<p class="muted small">Search is unavailable here. Weather can still be entered by hand on the Today screen.</p>'}};
+    const res=[];
+    const om=fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&name='+encodeURIComponent(q)).then(x=>x.json()).then(j=>(j.results||[]).map(p=>({name:[p.name,p.country].filter(Boolean).join(', '),sub:[p.admin1,p.country].filter(Boolean).join(', '),lat:p.latitude,lon:p.longitude}))).catch(()=>[]);
+    const osm=fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=en&q='+encodeURIComponent(q)).then(x=>x.json()).then(j=>(j||[]).map(p=>{const parts=String(p.display_name||'').split(', ');return {name:parts.slice(0,2).join(', '),sub:parts.slice(2,5).join(', '),lat:p.lat,lon:p.lon}})).catch(()=>[]);
+    for(const l of await Promise.all([om,osm]))for(const p of l)if(!res.some(x=>Math.abs(x.lat-p.lat)<.01&&Math.abs(x.lon-p.lon)<.01))res.push(p);
+    r.innerHTML=res.length?res.map((p,i)=>`<button data-g="${i}">${esc(p.name)}<span class="muted small"> · ${esc(p.sub)}</span></button>`).join(''):'<p class="muted small">No place found. Try a nearby town, or use your current location while at work.</p>';
+    r.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const p=res[+b.dataset.g];setPlace(p.name,p.lat,p.lon)})};
+  $('#g-here').onclick=()=>{if(!navigator.geolocation){toast('Location is not available here');return}toast('Finding your location…');
+    navigator.geolocation.getCurrentPosition(async pos=>{const {latitude:la,longitude:lo}=pos.coords;let name='My workplace';
+      try{const j=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=en&lat='+la+'&lon='+lo).then(x=>x.json());const a=j.address||{};name=[a.suburb||a.neighbourhood||a.town||a.city_district,a.city||a.town||a.village].filter(Boolean).filter((v,i,arr)=>arr.indexOf(v)===i).join(', ')||name}catch{}
+      setPlace(name,la,lo)},()=>toast('Location permission was refused'),{enableHighAccuracy:false,timeout:15000})};
   [['h-m','morningHour'],['h-l','leaveHour'],['h-e','eveningHour']].forEach(([id,k])=>$('#'+id).onchange=e=>{S[k]=+e.target.value;saveS();ST.plan={};saveST()});
   document.querySelectorAll('[data-lim]').forEach(i=>i.onchange=()=>{const k=i.dataset.lim;S.limits[k]=Math.max(0,Math.min(99,parseInt(i.value)||0));saveS();
     items.filter(x=>x.type===k).forEach(x=>{const d=S.limits[k]>0&&(x.wears||0)>=S.limits[k];if(d!==!!x.dirty){x.dirty=d;putItem(x)}});badge()});
@@ -578,7 +611,7 @@ dlg.addEventListener('click',e=>{if(e.target===dlg)closeSheet()});
 function tick(){const now=new Date(),k=dkey(now),h=now.getHours();ST.notified[k]=ST.notified[k]||{};const n=ST.notified[k];
   for(const d of Object.keys(ST.notified))if(d!==k)delete ST.notified[d];
   const fire=(tag,title,body)=>{if(n[tag])return;n[tag]=1;saveST();if(S.remind&&'Notification' in window&&Notification.permission==='granted'){try{const x=new Notification(title,{body,tag:'closet-'+tag,icon:'icon.svg'});x.onclick=()=>{window.focus();location.hash='#today';x.close()}}catch{}}};
-  if(h>=S.morningHour-1&&h<S.morningHour+1&&!ST.worn[k]){const p=getPlan(k),w=dayWeather(k);if(p&&p.outfits[0]){const o=p.outfits[0].ids;fire('am','Today\'s outfit is ready',(w?w.t+'°, '+w.txt.toLowerCase()+'. ':'')+[o.top,o.bottom].map(id=>byId(id)?.name).filter(Boolean).join(' + '))}}
+  if(h>=S.morningHour-1&&h<S.morningHour+1&&!ST.worn[k]){const p=getPlan(k),w=dayWeather(k);if(p&&p.outfits[0]){const o=p.outfits[0].ids;fire('am','Today\'s outfit is ready',briefing(k,p).slice(1,3).join(' '))}}
   if(h>=S.eveningHour&&h<23)fire('pm','Is tomorrow important?','Tap to tell Closet if you need a more professional outfit.');
   if(route==='today'&&dayView==='today'&&h>=S.eveningHour&&!n.flip){n.flip=1;dayView='tomorrow';render()}}
 
