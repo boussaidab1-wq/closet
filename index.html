@@ -531,15 +531,17 @@ function vToday(){
     const old=byId(cur);if(old){old.pref=Math.max(-5,(old.pref||0)-.3);putItem(old)}
     saveST();render()}});
 }
-function openOwn(k,p){const sel={};
+function openOwn(k,p){const sel={top:[]};const isSel=i=>i.type==='top'?sel.top.includes(i.id):sel[i.type]===i.id;
   const draw=()=>{const roles=Object.keys(TYPES);
     $('#own-list').innerHTML=roles.map(t=>{const list=items.filter(i=>i.type===t);if(!list.length)return'';
-      return `<h3 style="margin:6px 0 8px">${TYPES[t].label}</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px">${list.map(i=>`<button class="card ${i.dirty?'dirty':''}" data-own="${esc(i.id)}" aria-pressed="${sel[t]===i.id}" style="padding:6px;${sel[t]===i.id?'outline:3px solid var(--acc);outline-offset:-3px':''}"><div class="im"><img src="${esc(i.img)}" alt=""></div><span class="small" style="font-weight:600;line-height:1.2">${esc(i.name)}</span></button>`).join('')}</div>`}).join('');
-    $('#own-list').querySelectorAll('[data-own]').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.own);sel[it.type]=sel[it.type]===it.id?null:it.id;draw()});
-    $('#own-save').disabled=!Object.values(sel).some(Boolean)};
+      return `<h3 style="margin:6px 0 8px">${TYPES[t].label}${t==='top'?' <span class="small muted" style="font-weight:400">up to 2, e.g. a shirt under a sweater</span>':''}</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px">${list.map(i=>`<button class="card ${i.dirty?'dirty':''}" data-own="${esc(i.id)}" aria-pressed="${isSel(i)}" style="padding:6px;${isSel(i)?'outline:3px solid var(--acc);outline-offset:-3px':''}"><div class="im"><img src="${esc(i.img)}" alt=""></div><span class="small" style="font-weight:600;line-height:1.2">${esc(i.name)}</span></button>`).join('')}</div>`}).join('');
+    $('#own-list').querySelectorAll('[data-own]').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.own);if(it.type==='top'){const a=sel.top;if(a.includes(it.id))a.splice(a.indexOf(it.id),1);else{a.push(it.id);if(a.length>2)a.shift()}}else sel[it.type]=sel[it.type]===it.id?null:it.id;draw()});
+    $('#own-save').disabled=!sel.top.length&&!Object.entries(sel).some(([t,v])=>t!=='top'&&v)};
   sheet(`<div class="hd"><h2>What did you wear today?</h2><button class="x" data-close aria-label="Close">×</button></div><p class="muted small">Tap one item per type. It counts as a wear, and Closet learns from your choice.</p><div id="own-list"></div><div class="row"><button class="btn pri" id="own-save" disabled>Log what I wore</button></div>`);
   draw();
-  $('#own-save').onclick=()=>{const ids={};for(const [t,id] of Object.entries(sel))if(id)ids[t]=id;
+  $('#own-save').onclick=()=>{const ids={};for(const [t,id] of Object.entries(sel))if(id&&t!=='top')ids[t]=id;
+    const tops=sel.top.map(byId).filter(Boolean).sort((a,b)=>a.warmth-b.warmth);
+    if(tops[0])ids.top=tops[0].id;if(tops[1]){if(!ids.layer)ids.layer=tops[1].id;else ids.top2=tops[1].id}
     if(p)for(const o of p.outfits)for(const id of Object.values(o.ids))if(id&&!Object.values(ids).includes(id)){const it=byId(id);if(it){it.pref=Math.max(-5,(it.pref||0)-.15);putItem(it)}}
     if(p){p.outfits.push({kind:'own',ids});p.sel=p.outfits.length-1}
     applyWear(k,Object.values(ids));ST.worn[k].outfit=p?p.sel:null;saveST();closeSheet();
