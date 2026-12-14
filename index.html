@@ -55,7 +55,16 @@ a.btn{color:inherit;text-decoration:none}
 /* weather band */
 .wx{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;align-items:start;padding:2px 0 10px}
 @media(max-width:560px){.wx{grid-template-columns:minmax(0,1fr);gap:4px}}
-.wx .t{font-family:Archivo,sans-serif;font-weight:800;font-size:clamp(40px,10vw,60px);line-height:.9;letter-spacing:-.04em}
+.wx .t{font-family:Archivo,sans-serif;font-weight:800;font-size:clamp(40px,10vw,60px);line-height:.9;letter-spacing:-.04em;display:flex;align-items:center;gap:8px}
+.wxi{width:1.05em;height:1.05em;flex:none;filter:drop-shadow(0 2px 3px #0002)}
+.wx[class*=sky-]{border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.sky-sun{background:linear-gradient(135deg,light-dark(#fff3c4,#3a3212),light-dark(#ffe08a,#4a3a10))}
+.sky-part{background:linear-gradient(135deg,light-dark(#fff4d1,#2f2d22),light-dark(#dde7f2,#26303b))}
+.sky-cloud{background:linear-gradient(135deg,light-dark(#e8edf2,#252a30),light-dark(#cfd7e0,#1d2227))}
+.sky-fog{background:linear-gradient(180deg,light-dark(#eef0f2,#2a2c2f),light-dark(#d9dde1,#1f2124))}
+.sky-rain{background:repeating-linear-gradient(105deg,transparent 0 14px,light-dark(#ffffff55,#ffffff0d) 14px 16px),linear-gradient(135deg,light-dark(#d6e2f0,#1d2a3a),light-dark(#b7c8dc,#15202c))}
+.sky-snow{background:radial-gradient(circle at 20% 30%,#fff 0 2px,transparent 3px) 0 0/22px 22px,linear-gradient(135deg,light-dark(#eef5ff,#23303f),light-dark(#d7e6f7,#1a2531))}
+.sky-storm{background:linear-gradient(135deg,light-dark(#cfd2dc,#24222e),light-dark(#a9acbb,#18161f))}
 .wx .lo{font-size:.5em;color:var(--mute);letter-spacing:-.02em}
 .wx .d{font-size:13px;line-height:1.4;color:var(--mute)}
 .wx .d strong{color:var(--ink);font-weight:600}
@@ -273,11 +282,24 @@ function dayWeather(k){
     const sev=Object.keys(cnt).filter(c=>c>=51).sort((a,b)=>cnt[b]-cnt[a])[0];
     const common=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
     const code=sev&&cnt[sev]>=2?sev:common??d.code;
-    return {src:'live',t:Math.round(Math.min(bM,bE)),aM:Math.round(aM),aE:Math.round(aE),tM:Math.round(fM),tE:Math.round(fE),max:Math.round(d.max),min:Math.round(d.min),rain,wind:Math.round(d.wind),txt:WMO[code]||''}
+    return {src:'live',t:Math.round(Math.min(bM,bE)),aM:Math.round(aM),aE:Math.round(aE),tM:Math.round(fM),tE:Math.round(fE),max:Math.round(d.max),min:Math.round(d.min),rain,wind:Math.round(d.wind),txt:WMO[code]||'',code:+code}
   }
-  if(m)return {src:'manual',t:m.t,tM:m.t,tE:m.t,rain:m.rain?70:0,txt:m.rain?'Rain expected':'',wind:0};
+  if(m)return {src:'manual',t:m.t,tM:m.t,tE:m.t,rain:m.rain?70:0,txt:m.rain?'Rain expected':'',wind:0,code:m.rain?63:m.t>=20?0:2};
   return null;
 }
+
+/* ---------- weather look ---------- */
+const sky=c=>c==null||isNaN(c)?'cloud':c<=1?'sun':c===2?'part':c===3?'cloud':c<=48?'fog':c>=95?'storm':(c>=71&&c<=77)||c===85||c===86?'snow':'rain';
+const SUN='<circle cx="24" cy="24" r="9" fill="#ffc21a"/><g stroke="#ffc21a" stroke-width="3.2" stroke-linecap="round">'+[0,45,90,135,180,225,270,315].map(a=>{const r=a*Math.PI/180;return `<line x1="${24+Math.cos(r)*14}" y1="${24+Math.sin(r)*14}" x2="${24+Math.cos(r)*19}" y2="${24+Math.sin(r)*19}"/>`}).join('')+'</g>';
+const CLOUD=(y=0,f='#e9edf2',s='#b9c2cc')=>`<path d="M14 ${38+y}h21a8 8 0 0 0 0-16 11 11 0 0 0-21-2 7 7 0 0 0 0 18z" fill="${f}" stroke="${s}" stroke-width="1.6"/>`;
+function skyIcon(k){const b={sun:SUN,
+  part:'<g transform="translate(-6 -6) scale(.8)">'+SUN+'</g>'+CLOUD(2),
+  cloud:CLOUD(-2,'#d7dde4','#9aa5b1'),
+  fog:'<g stroke="#9aa5b1" stroke-width="3.2" stroke-linecap="round"><line x1="8" y1="18" x2="40" y2="18"/><line x1="12" y1="26" x2="36" y2="26"/><line x1="8" y1="34" x2="40" y2="34"/></g>',
+  rain:CLOUD(-6,'#cfd8e3','#8796a8')+'<g stroke="#3d8bfd" stroke-width="3" stroke-linecap="round"><line x1="17" y1="38" x2="14" y2="45"/><line x1="25" y1="38" x2="22" y2="45"/><line x1="33" y1="38" x2="30" y2="45"/></g>',
+  snow:CLOUD(-6,'#eef2f7','#a9b6c4')+'<g fill="#7fb2ff"><circle cx="16" cy="41" r="2.2"/><circle cx="24" cy="44" r="2.2"/><circle cx="32" cy="41" r="2.2"/></g>',
+  storm:CLOUD(-6,'#9aa3ae','#5f6873')+'<path d="M25 34l-6 9h5l-3 7 9-11h-5l3-5z" fill="#ffc21a"/>'}[k];
+  return `<svg class="wxi" viewBox="0 0 48 48" aria-hidden="true">${b}</svg>`}
 
 /* ---------- on-device AI (CLIP image embeddings) ---------- */
 const AI_MODEL='Xenova/clip-vit-base-patch32';
@@ -569,13 +591,13 @@ function vToday(){
   if(p&&worn){restoreWorn(p,k);saveST()}
   const o=p&&p.outfits[p.sel]||p&&p.outfits[0];
   const showAsk=dayView==='tomorrow';
-  const wxHtml=w?`<div class="t">${w.src==='live'?w.max+'°<span class="lo">/'+w.min+'°</span>':w.t+'°'}</div><div class="d"><strong>${esc(w.txt)}</strong>${w.src==='live'?`<br>${w.aM}° at ${fmtH(S.morningHour)} (feels ${w.tM}°), ${w.aE}° at ${fmtH(S.leaveHour)} (feels ${w.tE}°)${w.rain?` · rain ${w.rain}%`:''}${w.wind>=30?` · windy ${w.wind} km/h`:''}<br>${esc(S.place.name)}`:'<br>Entered by hand'} <button class="btn sm ghost" id="wx-edit" style="margin-top:6px">${w.src==='live'?'Override':'Change'}</button></div>`
+  const wxHtml=w?`<div class="t">${skyIcon(sky(w.code))}${w.src==='live'?w.max+'°<span class="lo">/'+w.min+'°</span>':w.t+'°'}</div><div class="d"><strong>${esc(w.txt)}</strong>${w.src==='live'?`<br>${w.aM}° at ${fmtH(S.morningHour)} (feels ${w.tM}°), ${w.aE}° at ${fmtH(S.leaveHour)} (feels ${w.tE}°)${w.rain?` · rain ${w.rain}%`:''}${w.wind>=30?` · windy ${w.wind} km/h`:''}<br>${esc(S.place.name)}`:'<br>Entered by hand'} <button class="btn sm ghost" id="wx-edit" style="margin-top:6px">${w.src==='live'?'Override':'Change'}</button></div>`
     :`<div class="d" style="grid-column:1/-1">${S.place?(wxLoading?'Loading weather…':esc(wxErr||'No forecast for this day yet.')):'Set your workplace in Settings to get the forecast.'} <button class="btn sm ghost" id="wx-edit">Enter weather</button>${S.place?'':' <a class="btn sm" href="#setup">Set workplace</a>'}</div>`;
   const dh=dhikrToday();
   el.innerHTML=`
   <section class="dhikr" lang="ar" dir="rtl"><p class="dt">${esc(dh[0])}</p><p class="dm">${esc(dh[1])} · ${esc(dh[2])}</p></section>
   <div class="row" style="justify-content:space-between;margin-bottom:6px"><div class="seg" role="group" aria-label="Day"><button aria-pressed="${dayView==='today'}" data-day="today">Today</button><button aria-pressed="${dayView==='tomorrow'}" data-day="tomorrow">Tomorrow</button></div></div>
-  <section class="wx">${wxHtml}</section>
+  <section class="wx ${w?'sky-'+sky(w.code):''}">${wxHtml}</section>
   ${lowClean().length?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><strong>Laundry soon:</strong> ${esc(lowClean().join(', '))}.</span><a class="btn sm" href="#laundry">Laundry</a></div>`:''}
   ${backupDue()?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Back up your closet. Last backup: ${S.lastBackup?esc(new Date(S.lastBackup).toLocaleDateString()):'never'}.</span><button class="btn sm dark" id="bk-now">Back up now</button></div>`:''}
   ${!S.ai&&!empty&&items.length>=3?`<div class="note" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Turn on smart styling: on-device AI that learns your style (free, about 90 MB once).</span><button class="btn sm dark" id="ai-invite">Turn on</button></div>`:AI.msg&&S.ai?`<p class="small muted" id="ai-today" style="margin:-6px 0 14px">${esc(AI.msg)}${AI.pct&&AI.pct<1&&!AI.model?' '+Math.round(AI.pct*100)+'%':''}</p>`:''}
