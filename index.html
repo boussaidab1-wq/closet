@@ -34,7 +34,7 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:12p
 header.top .date{color:var(--mute);font-size:13px}
 .brand{font-family:Archivo,sans-serif;font-weight:800;font-size:20px;letter-spacing:-.01em}
 .brand b{color:var(--acc)}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 4px 7px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:600;min-height:48px}
 nav.tabs a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
 nav.tabs a[aria-current=page]{color:var(--ink)}
@@ -59,6 +59,8 @@ a.btn{color:inherit;text-decoration:none}
 .wx .lo{font-size:.5em;color:var(--mute);letter-spacing:-.02em}
 .wx .d{font-size:13px;line-height:1.4;color:var(--mute)}
 .wx .d strong{color:var(--ink);font-weight:600}
+.li .opts button{background:var(--bg)}.li .opts button[aria-pressed=true]{background:var(--ink)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cw{font-size:11px;color:var(--mute);text-align:center}.cd{aspect-ratio:1;background:var(--panel);border-radius:8px;position:relative;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden}.cd span{position:absolute;top:2px;left:4px;font-size:10px;color:var(--mute)}.cd img{max-width:78%;max-height:78%;object-fit:contain}.cd:disabled{opacity:.55;cursor:default}.cd.now{outline:2px solid var(--acc);outline-offset:-2px}
 .brief{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel);border-radius:14px;padding:10px 12px;margin:0 0 10px}.brief p{margin-top:2px;font-size:13px;line-height:1.45}.brief .btn{min-width:76px}
 .dhikr{background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 14px;margin:0 0 10px;font-family:Amiri,'Noto Naskh Arabic','Geeza Pro',serif}.dhikr .dt{font-size:18px;line-height:1.7}.dhikr .dm{font-size:12px;opacity:.7;margin-top:2px;font-family:Inter,system-ui,sans-serif}
 .seg{display:inline-flex;background:var(--panel);border-radius:10px;padding:3px;gap:3px}
@@ -177,11 +179,13 @@ dialog::backdrop{background:#0008}
   <a href="#today" data-v="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Today</a>
   <a href="#closet" data-v="closet"><svg viewBox="0 0 24 24"><path d="M12 6a2 2 0 1 1 2-2M12 6v2L3 15a1.5 1.5 0 0 0 1 2.6h16A1.5 1.5 0 0 0 21 15l-9-7"/></svg>Closet</a>
   <a href="#laundry" data-v="laundry"><svg viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><circle cx="12" cy="13" r="5"/><path d="M7 6h2"/></svg><span>Laundry<span class="n hide" id="dirty-n"></span></span></a>
+  <a href="#history" data-v="history"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>History</a>
   <a href="#setup" data-v="setup"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>Settings</a>
 </nav>
 
 <dialog id="sheet"><div class="sh" id="sheet-body"></div></dialog>
 <input type="file" id="pick" accept="image/*" class="hide">
+<input type="file" id="multi" accept="image/*" multiple class="hide">
 <input type="file" id="imp" accept="application/json,.json" class="hide">
 
 <script>
@@ -331,6 +335,7 @@ function build(dateKey,form,seed,n,avoidTop,avoidSet){
   const tops=pick('top',8).filter(x=>!avoidTop||x.it.id!==avoidTop),bots=pick('bottom',8),shoes=pick('shoes',5);
   const layers=n.layer?pick('layer',5):[],outers=n.outer?pick('outer',5):[];
   if(!tops.length||!bots.length)return null;
+  const recent=new Set();for(const [d,w] of Object.entries(ST.worn)){const g=daysBetween(d,dateKey);if(g>0&&g<=7&&w.ids){const ws=w.ids.map(byId).filter(Boolean);for(const a of ws)if(a.type==='top')for(const b of ws)if(b.type==='bottom')recent.add(a.id+'|'+b.id)}}
   const cands=[];
   for(const t of tops)for(const b of bots)for(const sh of (shoes.length?shoes:[null])){
     const l=layers[0]?layers.reduce((a,x)=>{const v=x.s+harmony([t.it.color,b.it.color,x.it.color]);return v>a.v?{x,v}:a},{x:null,v:-1e9}).x:null;
@@ -339,6 +344,7 @@ function build(dateKey,form,seed,n,avoidTop,avoidSet){
     const cols=parts.filter(p=>p.it.type!=='shoes').map(p=>p.it.color);
     let sc=parts.reduce((a,p)=>a+p.s,0)+1.6*harmony(cols);
     const tl=hsl(t.it.color).l,bl=hsl(b.it.color).l;if(Math.abs(tl-bl)<.07&&colourName(t.it.color)===colourName(b.it.color))sc-=.6;
+    if(recent.has(t.it.id+'|'+b.it.id))sc-=1.6;
     cands.push({sc,ai:aiTerms(parts),ids:{top:t.it.id,bottom:b.it.id,shoes:sh&&sh.it.id,layer:l&&l.it.id,outer:o&&o.it.id}});
   }
   const z=k=>{const v=cands.map(c=>c.ai&&c.ai[k]).filter(x=>x!=null);if(v.length<3)return null;const m=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1;return x=>(x-m)/sd};
@@ -404,6 +410,19 @@ function reason(o,w){const n=needs(w);const r=[];
   r.push(h>=1?'neutral base with one colour':h>0?'colours that go together':'bold colour mix');
   const ai=AIWHY[Object.values(o.ids).filter(Boolean).join()];if(ai){if(ai.zt>.7)r.push('close to what you usually wear');else if(ai.zc>.7)r.push('pieces share a style')}
   return r.join(' · ')}
+
+/* ---------- warnings and backup ---------- */
+function lowClean(){if(!items.length)return [];const w=[];
+  const c=t=>items.filter(i=>i.type===t&&!i.dirty).length,has=t=>items.some(i=>i.type===t);
+  if(has('top')&&c('top')<=1)w.push(c('top')?'Only 1 clean top left':'No clean tops left');
+  if(has('bottom')&&c('bottom')<=1&&items.filter(i=>i.type==='bottom').length>1)w.push(c('bottom')?'Only 1 clean bottom left':'No clean bottoms left');
+  return w}
+const backupFile=()=>new File([JSON.stringify({app:'closet',v:1,settings:S,state:ST,items})],'closet-backup-'+dkey()+'.json',{type:'application/json'});
+async function shareBackup(){const f=backupFile();
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Closet backup'});S.lastBackup=Date.now();saveS();toast('Backup shared');render();return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();S.lastBackup=Date.now();saveS();toast('Backup saved to Downloads');render()}catch{toast('Backup could not be saved here')}}
+const backupDue=()=>items.filter(i=>!i.sample).length>=3&&(!S.lastBackup||Date.now()-S.lastBackup>7*864e5);
+function pruneWorn(){let ch=false;for(const [d,w] of Object.entries(ST.worn))if(daysBetween(d,dkey())>2&&(w.prev||w.taste)){delete w.prev;delete w.taste;delete w.tasteN;ch=true}if(ch)saveST()}
 
 /* ---------- wear tracking ---------- */
 function applyWear(k,ids){const prev={};
@@ -511,12 +530,12 @@ async function addSamples(){for(const [name,type,kind,color,warmth,formality,ext
 let route='today',filter='all',dayView=null,toastT=null;
 function toast(msg,undo){const old=$('.toast');old&&old.remove();clearTimeout(toastT);const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=msg;
   if(undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{undo();t.remove()};t.append(b)}document.body.append(t);toastT=setTimeout(()=>t.remove(),5000)}
-function nav(){const v=(location.hash||'#today').slice(1);route=['today','closet','laundry','setup'].includes(v)?v:'today';
+function nav(){const v=(location.hash||'#today').slice(1);route=['today','closet','laundry','history','setup'].includes(v)?v:'today';
   document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===route)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   render()}
 function badge(){const n=items.filter(i=>i.dirty).length;const b=$('#dirty-n');b.textContent=n;b.classList.toggle('hide',!n)}
 function render(){badge();$('#today-date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});$('#hdr-act').innerHTML='';
-  ({today:vToday,closet:vCloset,laundry:vLaundry,setup:vSetup})[route]();window.scrollTo&&route!=='today'&&0}
+  ({today:vToday,closet:vCloset,laundry:vLaundry,history:vHistory,setup:vSetup})[route]();window.scrollTo&&route!=='today'&&0}
 
 /* ----- Today ----- */
 const pieceHtml=(role,id,swap)=>{const it=byId(id);if(!it)return'';return `<button class="pc ${role}" data-swap="${swap?role:''}" aria-label="${esc(it.name)}${swap?', tap to swap':''}"><img src="${esc(it.img)}" alt=""><span class="nm">${esc(it.name)}</span>${swap?'<span class="sw" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9h13l-4-4M20 15H7l4 4"/></svg></span>':''}</button>`};
@@ -557,6 +576,8 @@ function vToday(){
   <section class="dhikr" lang="ar" dir="rtl"><p class="dt">${esc(dh[0])}</p><p class="dm">${esc(dh[1])} · ${esc(dh[2])}</p></section>
   <div class="row" style="justify-content:space-between;margin-bottom:6px"><div class="seg" role="group" aria-label="Day"><button aria-pressed="${dayView==='today'}" data-day="today">Today</button><button aria-pressed="${dayView==='tomorrow'}" data-day="tomorrow">Tomorrow</button></div></div>
   <section class="wx">${wxHtml}</section>
+  ${lowClean().length?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><strong>Laundry soon:</strong> ${esc(lowClean().join(', '))}.</span><a class="btn sm" href="#laundry">Laundry</a></div>`:''}
+  ${backupDue()?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Back up your closet. Last backup: ${S.lastBackup?esc(new Date(S.lastBackup).toLocaleDateString()):'never'}.</span><button class="btn sm dark" id="bk-now">Back up now</button></div>`:''}
   ${!S.ai&&!empty&&items.length>=3?`<div class="note" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Turn on smart styling: on-device AI that learns your style (free, about 90 MB once).</span><button class="btn sm dark" id="ai-invite">Turn on</button></div>`:AI.msg&&S.ai?`<p class="small muted" id="ai-today" style="margin:-6px 0 14px">${esc(AI.msg)}${AI.pct&&AI.pct<1&&!AI.model?' '+Math.round(AI.pct*100)+'%':''}</p>`:''}
   ${w?`<section class="brief"><div><h3>${dayView==='today'?'Your morning briefing':'Tomorrow\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1,p&&p.outfits.length?-p.outfits.length:undefined).join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
   <div class="stage">
@@ -583,6 +604,7 @@ function vToday(){
   const ls=$('#listen');ls&&(ls.onclick=()=>speak(briefing(k,p),ls));
   const we=$('#wx-edit');we&&(we.onclick=()=>openWx(k,w));
   const ain=$('#ai-invite');ain&&(ain.onclick=()=>{S.ai=true;saveS();toast('Smart styling is on. Downloading the model…');aiAnalyse();render()});
+  const bk=$('#bk-now');bk&&(bk.onclick=shareBackup);
   const ow=$('#own');ow&&(ow.onclick=()=>openOwn(k,p));
   const sh=$('#shuffle');sh&&(sh.onclick=()=>{ST.plan[k]=makePlan(k,(p.shuffle||0)+1);saveST();render()});
   const ul=$('#unlock');ul&&(ul.onclick=()=>{p.locked=false;saveST();render()});
@@ -625,7 +647,7 @@ function openWx(k,w){const m=ST.manual[k]||{t:w?w.t:15,rain:w?w.rain>=50:false};
 
 /* ----- Closet ----- */
 function vCloset(){
-  $('#hdr-act').innerHTML='<button class="btn pri" id="add">Add item</button>';$('#add').onclick=()=>openItem();
+  $('#hdr-act').innerHTML='<div class="row" style="gap:6px"><button class="btn" id="addm">Add several</button><button class="btn pri" id="add">Add item</button></div>';$('#add').onclick=()=>openItem();$('#addm').onclick=()=>$('#multi').click();
   const f=[['all','All'],...Object.entries(TYPES).map(([k,v])=>[k,v.label]),['dirty','In laundry']];
   const list=items.filter(i=>filter==='all'||(filter==='dirty'?i.dirty:i.type===filter)).sort((a,b)=>Object.keys(TYPES).indexOf(a.type)-Object.keys(TYPES).indexOf(b.type)||a.name.localeCompare(b.name));
   $('#view').innerHTML=`<h1 style="margin-bottom:8px">${items.length} item${items.length===1?'':'s'}</h1>
@@ -686,10 +708,73 @@ $('#pick').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f|
   try{const c=await downscale(f,1280);draft.orig=c.toDataURL('image/jpeg',.85)}catch{$('#drop').innerHTML='<p class="msg">That photo could not be read. Try another one.</p>';return}
   await processPhoto()};
 
+/* ----- add several photos ----- */
+function suggestTags(emb,ratio){/* nearest of your own labelled photos, else shape */
+  const pool=items.filter(i=>i.emb&&!i.sample);
+  if(emb&&pool.length>=4){const nb=pool.map(i=>({i,s:dot(emb,i.emb)})).sort((a,b)=>b.s-a.s).slice(0,5);
+    const vote=k=>{const m={};for(const x of nb)m[x.i[k]]=(m[x.i[k]]||0)+Math.max(.01,x.s);return Object.entries(m).sort((a,b)=>b[1]-a[1])[0][0]};
+    return {type:vote('type'),warmth:+vote('warmth'),formality:+vote('formality'),by:'ai'}}
+  return {type:ratio>1.6?'bottom':ratio<.62?'shoes':'top',warmth:1,formality:0,by:'shape'}}
+$('#multi').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  const list=[];let stop=false;
+  sheet(`<div class="hd"><h2>Adding ${files.length} photo${files.length>1?'s':''}</h2><button class="x" data-close aria-label="Close">×</button></div><div class="drop" style="min-height:120px"><div class="spin"></div><p class="msg" id="mmsg">Starting…</p><div class="prog"><i id="mbar"></i></div></div>`);
+  $('#sheet-body').querySelector('[data-close]').onclick=()=>{stop=true;closeSheet()};
+  const msg=t=>{const m=$('#mmsg');m&&(m.textContent=t)},bar=v=>{const b=$('#mbar');b&&(b.style.width=Math.round(v*100)+'%')};
+  for(let n=0;n<files.length&&!stop;n++){
+    msg(`Cutting out photo ${n+1} of ${files.length}…`);bar(n/files.length);
+    try{const c=await downscale(files[n],1280);const orig=c.toDataURL('image/jpeg',.85);let cut;
+      try{cut=await aiCut(c,(t,v)=>msg(`Photo ${n+1} of ${files.length}: ${t}`))}catch{const cc=document.createElement('canvas');cc.width=c.width;cc.height=c.height;cc.getContext('2d').drawImage(c,0,0);cut=floodRemove(cc)}
+      let out=await finish(cut,{straighten:true});
+      const im=await loadImg(out.img);const ratio=im.naturalHeight/im.naturalWidth;let emb=null;
+      if(S.ai){try{await aiLoad();emb=await embedImg(out.img)}catch{}}
+      const g=suggestTags(emb,ratio);
+      if(g.type==='bottom'||g.type==='shoes'){const t=document.createElement('canvas');t.width=im.naturalWidth;t.height=im.naturalHeight;t.getContext('2d').drawImage(im,0,0);out=await finish(t,{straighten:true,type:g.type})}
+      list.push({id:uid(),name:'',type:g.type,color:out.color,warmth:g.warmth,formality:g.formality,waterproof:false,img:out.img,orig,emb:emb||undefined,embOf:emb?out.img.length:undefined,wears:0,dirty:false,pref:0,created:Date.now(),_by:g.by})}
+    catch(err){console.warn('photo failed',err)}}
+  if(stop||!list.length){if(!stop)toast('Those photos could not be read');return}
+  const opt=(it,key,arr)=>`<div class="opts" data-i="${it.id}" data-k="${key}">${arr.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${String(it[key])===String(v)}">${l}</button>`).join('')}</div>`;
+  sheet(`<div class="hd"><h2>Check ${list.length} new item${list.length>1?'s':''}</h2><button class="x" data-close aria-label="Close">×</button></div>
+    <p class="muted small">${list.some(x=>x._by==='ai')?'The AI guessed type, warmth and style from your other clothes.':'Type is guessed from the shape. Once you have a few items and Smart styling is on, it also guesses warmth and style.'} Fix anything that's off, then save.</p>
+    ${list.map(it=>`<div class="li" style="grid-template-columns:72px minmax(0,1fr);align-items:start"><img src="${esc(it.img)}" alt="" style="width:72px;height:72px"><div style="display:grid;gap:6px"><input type="text" data-name="${it.id}" placeholder="${esc(colourName(it.color))} item" maxlength="60">${opt(it,'type',Object.entries(TYPES).map(([k,v])=>[k,v.label]))}${opt(it,'warmth',WARM.map((l,i)=>[i,l]))}${opt(it,'formality',FORM.map((l,i)=>[i,l]))}</div></div>`).join('')}
+    <div class="row"><button class="btn pri" id="m-save">Save all</button></div>`);
+  const sb=$('#sheet-body');
+  sb.querySelectorAll('.opts').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b)return;const it=list.find(x=>x.id===g.dataset.i),k=g.dataset.k;it[k]=k==='type'?b.dataset.v:+b.dataset.v;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+  $('#m-save').onclick=async()=>{for(const it of list){const v=sb.querySelector(`[data-name="${it.id}"]`).value.trim();it.name=v||colourName(it.color)+' '+TYPES[it.type].label.toLowerCase();delete it._by;if(!it.emb){delete it.emb;delete it.embOf}await putItem(it)}
+    closeSheet();toast(`Added ${list.length} item${list.length>1?'s':''}`);render();aiAnalyse()};
+};
+
+/* ----- History and insights ----- */
+function vHistory(){
+  const today=dkey(),start=addDays(fromKey(today),-34);const off=(start.getDay()+6)%7;const first=addDays(start,-off);
+  const days=[];for(let d=new Date(first);d<=fromKey(today);d=addDays(d,1))days.push(dkey(d));
+  const look=k=>{const w=ST.worn[k];if(!w||!w.ids)return null;const its=w.ids.map(byId).filter(Boolean);const pick=its.find(i=>i.type==='layer')||its.find(i=>i.type==='top')||its[0];return {its,pick}};
+  const logged=days.filter(k=>daysBetween(k,today)<30&&look(k)).length;
+  const real=items.filter(i=>!i.sample);
+  const most=[...items].filter(i=>i.totalWears).sort((a,b)=>b.totalWears-a.totalWears).slice(0,5);const mx=most[0]?most[0].totalWears:1;
+  const never=real.filter(i=>!i.totalWears&&Date.now()-(i.created||0)>14*864e5);
+  const gaps=[];const has=f=>items.some(f);
+  if(!has(i=>i.type==='outer'&&i.waterproof))gaps.push('No waterproof jacket for rainy days');
+  if(!has(i=>i.type==='top'&&i.warmth===0))gaps.push('No light top for hot days');
+  if(!has(i=>i.type==='layer'))gaps.push('No layer (sweater or cardigan) for cool mornings');
+  if(!has(i=>i.type==='outer'&&i.warmth===2))gaps.push('No warm coat for cold days');
+  if(!has(i=>i.type==='top'&&i.formality===2))gaps.push('No professional top for important days');
+  if(!has(i=>i.type==='bottom'&&i.formality>=1))gaps.push('No smart trousers');
+  if(!has(i=>i.type==='shoes'))gaps.push('No shoes added yet');
+  if(items.filter(i=>i.type==='top').length<5)gaps.push('Fewer than 5 tops, so outfits will repeat often');
+  $('#view').innerHTML=`<h1 style="margin-bottom:4px">History</h1><p class="muted small" style="margin-bottom:10px">${logged} outfit${logged===1?'':'s'} logged in the last 30 days. Tap a day to see it.</p>
+  <div class="cal">${['M','T','W','T','F','S','S'].map(d=>`<span class="cw">${d}</span>`).join('')}${days.map(k=>{const l=look(k),d=fromKey(k);return `<button class="cd ${k===today?'now':''}" data-day="${k}" ${l?'':'disabled'} aria-label="${esc(d.toDateString())}"><span>${d.getDate()}</span>${l&&l.pick?`<img src="${esc(l.pick.img)}" alt="">`:''}</button>`}).join('')}</div>
+  <p class="small muted" style="margin:8px 0 0">Suggestions avoid repeating the same top and bottom within 7 days.</p>
+  <h2 style="margin:18px 0 8px">Most worn</h2>${most.length?`<div class="list">${most.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong class="small">${esc(i.name)}</strong><div class="bar" style="margin-top:4px"><i style="width:${i.totalWears/mx*100}%;background:var(--acc)"></i></div></div><span class="small">${i.totalWears}×</span></div>`).join('')}</div>`:'<p class="muted small">Nothing logged yet.</p>'}
+  <h2 style="margin:18px 0 8px">Never worn</h2>${never.length?`<div class="list">${never.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong class="small">${esc(i.name)}</strong><div class="small muted">Added ${esc(new Date(i.created).toLocaleDateString())}</div></div><span></span></div>`).join('')}</div><p class="small muted" style="margin-top:6px">Picks give these a small boost. If you never reach for one, consider removing it.</p>`:'<p class="muted small">Everything has been worn at least once (items added in the last 2 weeks are not counted).</p>'}
+  <h2 style="margin:18px 0 8px">Gaps in your closet</h2>${gaps.length?`<ul class="small" style="margin:0;padding-left:18px">${gaps.map(g=>`<li>${esc(g)}</li>`).join('')}</ul>`:'<p class="muted small">No obvious gaps.</p>'}`;
+  document.querySelectorAll('.cd[data-day]').forEach(b=>b.onclick=()=>{const k=b.dataset.day,l=look(k);if(!l)return;
+    sheet(`<div class="hd"><h2>${esc(fromKey(k).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))}</h2><button class="x" data-close aria-label="Close">×</button></div><div class="list">${l.its.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong>${esc(i.name)}</strong><div class="small muted">${TYPES[i.type].label}</div></div><span></span></div>`).join('')}</div>`)});
+}
+
 /* ----- Laundry ----- */
 function vLaundry(){
   const dirty=items.filter(i=>i.dirty),near=items.filter(i=>!i.dirty&&S.limits[i.type]>1&&(i.wears||0)>=S.limits[i.type]-1);
-  $('#view').innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:18px"><div><div class="big">${dirty.length}</div><p class="muted">item${dirty.length===1?'':'s'} in the laundry, left out of suggestions</p></div>
+  $('#view').innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:18px"><div><div class="big">${dirty.length}</div><p class="muted">item${dirty.length===1?'':'s'} in the laundry, left out of suggestions</p>${lowClean().length?`<p style="color:var(--acc);font-weight:600;margin-top:4px">${esc(lowClean().join(', '))}.</p>`:''}</div>
   <button class="btn pri" id="ldone" ${dirty.length||items.some(i=>i.wears)?'':'disabled'}>Laundry done</button></div>
   ${dirty.length?`<div class="list">${dirty.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong>${esc(i.name)}</strong><div class="small muted">Worn ${i.wears||0}× · last ${i.lastWorn?esc(fromKey(i.lastWorn).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})):'unknown'}</div></div><button class="btn sm" data-clean="${esc(i.id)}">Clean</button></div>`).join('')}</div>`:'<div class="note">Everything is clean.</div>'}
   ${near.length?`<h3 style="margin:24px 0 10px">One more wear left</h3><div class="list">${near.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong>${esc(i.name)}</strong><div class="small muted">Worn ${i.wears} of ${S.limits[i.type]}</div></div><button class="btn sm ghost" data-dirty="${esc(i.id)}">Dirty now</button></div>`).join('')}</div>`:''}
@@ -719,8 +804,8 @@ function vSetup(){
     <p class="small"><strong>iPhone:</strong> Shortcuts app → Automation → New → Alarm → "Is Stopped" → Run Immediately → add action "Open URLs" with this page's address.</p>
     <p class="small"><strong>Android (Xiaomi and others):</strong> in the free MacroDroid app, add a macro with the trigger Date/Time → "Day/Time" set to your alarm time and work days, and the action "Open website" with this page's address. The app then opens on its own when your alarm rings.</p>
     <p class="small muted">Then tap Listen to hear the weather and your three choices.</p></section>
-  <section class="sec"><h2>Backup</h2><p class="muted small">Your closet is stored only in this browser. Save a backup now and then, and use it to move to another device.</p>
-    <div class="row"><button class="btn" id="exp">Save backup file</button><button class="btn" id="impb">Restore from backup</button></div></section>
+  <section class="sec"><h2>Backup</h2><p class="muted small">Your closet is stored only in this browser. "Back up now" opens your phone's share menu: pick Google Drive to keep a copy there (or it saves to Downloads). Restore it on any device. You'll get a reminder if it's been more than a week.</p>
+    <div class="row"><button class="btn" id="exp">Back up now</button><button class="btn" id="impb">Restore from backup</button></div></section>
   <section class="sec"><h2>Data</h2><div class="row">${items.some(i=>i.sample)?'<button class="btn" id="rms">Remove sample items</button>':'<button class="btn" id="ads">Add sample items</button>'}<button class="btn ghost" id="wipe">Delete everything</button></div></section>`;
   const setPlace=async(name,lat,lon)=>{S.place={name,lat:+(+lat).toFixed(3),lon:+(+lon).toFixed(3)};saveS();clearPlans();saveST();toast('Workplace set: '+name);render();await loadWeather(true);render()};
   $('#geo').onsubmit=async e=>{e.preventDefault();const q=$('#g-q').value.trim();if(!q)return;const r=$('#g-res');r.innerHTML='<p class="muted small">Searching…</p>';
@@ -740,7 +825,7 @@ function vSetup(){
   $('#rem').onchange=async e=>{if(e.target.checked){try{const p=await Notification.requestPermission();if(p!=='granted'){e.target.checked=false;toast('Notifications are blocked for this page');return}}catch{e.target.checked=false;toast('Notifications are not available here');return}}S.remind=e.target.checked;saveS()};
   $('#ai-on').onchange=e=>{S.ai=e.target.checked;saveS();clearPlans();saveST();uiAI();if(S.ai)aiAnalyse()};uiAI();
   const ar=$('#ai-reset');ar&&(ar.onclick=()=>{ST.taste=null;ST.tasteN=0;items.forEach(i=>{if(i.pref){i.pref=0;putItem(i)}});clearPlans();saveST();toast('Learned taste cleared');render()});
-  $('#exp').onclick=()=>{try{const blob=new Blob([JSON.stringify({app:'closet',v:1,settings:S,state:ST,items})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='closet-backup-'+dkey()+'.json';document.body.append(a);a.click();a.remove();toast('Backup saved')}catch{toast('Downloads are blocked here')}};
+  $('#exp').onclick=shareBackup;
   $('#impb').onclick=()=>$('#imp').click();
   const rms=$('#rms');rms&&(rms.onclick=async()=>{for(const i of items.filter(i=>i.sample))await delItem(i.id);clearPlans();saveST();render()});
   const ads=$('#ads');ads&&(ads.onclick=async()=>{await addSamples();render()});
@@ -761,13 +846,13 @@ function tick(){const now=new Date(),k=dkey(now),h=now.getHours();ST.notified[k]
   for(const d of Object.keys(ST.notified))if(d!==k)delete ST.notified[d];
   const fire=(tag,title,body)=>{if(n[tag])return;n[tag]=1;saveST();if(S.remind&&'Notification' in window&&Notification.permission==='granted'){try{const x=new Notification(title,{body,tag:'closet-'+tag,icon:'icon.svg'});x.onclick=()=>{window.focus();location.hash='#today';x.close()}}catch{}}};
   if(h>=S.morningHour-1&&h<S.morningHour+1&&!ST.worn[k]){const p=getPlan(k),w=dayWeather(k);if(p&&p.outfits[0]){const o=p.outfits[0].ids;fire('am','Today\'s outfit is ready',briefing(k,p).slice(1,3).join(' '))}}
-  if(h>=S.eveningHour&&h<23)fire('pm','Is tomorrow important?','Tap to tell Closet if you need a more professional outfit.');
+  if(h>=S.eveningHour&&h<23)fire('pm','Is tomorrow important?',(lowClean().length?lowClean().join(', ')+'. ':'')+'Tap to tell Closet if you need a more professional outfit.');
   if(route==='today'&&dayView==='today'&&h>=S.eveningHour&&!n.flip){n.flip=1;dayView='tomorrow';render()}}
 
 /* ----- boot ----- */
 addEventListener('hashchange',nav);
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'){await loadWeather();if(route==='today')render()}});
-(async()=>{await loadItems();nav();await loadWeather();if(route==='today')render();if(S.ai)setTimeout(aiAnalyse,1500);tick();setInterval(tick,60e3);setInterval(async()=>{await loadWeather();if(route==='today'&&!dlg.open)render()},30*60e3)})();
+(async()=>{await loadItems();pruneWorn();nav();await loadWeather();if(route==='today')render();if(S.ai)setTimeout(aiAnalyse,1500);tick();setInterval(tick,60e3);setInterval(async()=>{await loadWeather();if(route==='today'&&!dlg.open)render()},30*60e3)})();
 }
 </script>
 </body>
