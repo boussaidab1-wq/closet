@@ -369,6 +369,14 @@ function planValid(p,k){if(!p)return false;
   if(w&&p.wt==null)return false;}
   const worn=ST.worn[k];
   return p.outfits.every((o,i)=>Object.values(o.ids).filter(Boolean).every(id=>{const it=byId(id);return it&&(!it.dirty||(worn&&worn.ids.includes(id)))}))}
+function clearPlans(){/* drop suggestions but keep days you already logged or planned */
+  for(const d of Object.keys(ST.plan))if(!ST.worn[d]&&!(ST.plan[d]||{}).locked)delete ST.plan[d]}
+function restoreWorn(p,k){/* make sure a logged outfit is always shown, even if suggestions were rebuilt */
+  const w=ST.worn[k];if(!p||!w||!w.ids||!w.ids.length)return;const key=a=>[...a].filter(Boolean).sort().join();
+  const i=p.outfits.findIndex(o=>key(Object.values(o.ids))===key(w.ids));
+  if(i>=0){p.sel=i;w.outfit=i;return}
+  const ids={};for(const it of w.ids.map(byId).filter(Boolean).sort((a,b)=>a.warmth-b.warmth)){if(!ids[it.type])ids[it.type]=it.id;else if(it.type==='top'&&!ids.layer)ids.layer=it.id;else ids[it.type+'2']=it.id}
+  p.outfits.push({kind:'own',ids});p.sel=w.outfit=p.outfits.length-1}
 function getPlan(k){let p=ST.plan[k];if(!planValid(p,k)){p=makePlan(k,p?p.shuffle:0);ST.plan[k]=p;
   for(const d of Object.keys(ST.plan))if(daysBetween(d,dkey())>3)delete ST.plan[d];saveST()}return p}
 const listNames=o=>{const ids=o.ids;const n=['top','bottom','layer','outer','shoes'].map(k=>ids[k]&&byId(ids[k])).filter(Boolean).map(i=>i.name.toLowerCase());return n.length>1?n.slice(0,-1).join(', ')+' and '+n[n.length-1]:n[0]||''};
@@ -524,7 +532,7 @@ function vToday(){
   const el=$('#view');
   const empty=!items.some(i=>i.type==='top')||!items.some(i=>i.type==='bottom');
   const w=dayWeather(k);const p=empty?null:getPlan(k);const worn=ST.worn[k];
-  if(p&&worn&&worn.outfit!=null)p.sel=worn.outfit;
+  if(p&&worn){restoreWorn(p,k);saveST()}
   const o=p&&p.outfits[p.sel]||p&&p.outfits[0];
   const showAsk=dayView==='tomorrow';
   const wxHtml=w?`<div class="t">${w.src==='live'?w.max+'°<span class="lo">/'+w.min+'°</span>':w.t+'°'}</div><div class="d"><strong>${esc(w.txt)}</strong>${w.src==='live'?`<br>${w.aM}° at ${fmtH(S.morningHour)} (feels ${w.tM}°), ${w.aE}° at ${fmtH(S.leaveHour)} (feels ${w.tE}°)${w.rain?` · rain ${w.rain}%`:''}${w.wind>=30?` · windy ${w.wind} km/h`:''}<br>${esc(S.place.name)}`:'<br>Entered by hand'} <button class="btn sm ghost" id="wx-edit" style="margin-top:6px">${w.src==='live'?'Override':'Change'}</button></div>`
@@ -699,7 +707,7 @@ function vSetup(){
   <section class="sec"><h2>Backup</h2><p class="muted small">Your closet is stored only in this browser. Save a backup now and then, and use it to move to another device.</p>
     <div class="row"><button class="btn" id="exp">Save backup file</button><button class="btn" id="impb">Restore from backup</button></div></section>
   <section class="sec"><h2>Data</h2><div class="row">${items.some(i=>i.sample)?'<button class="btn" id="rms">Remove sample items</button>':'<button class="btn" id="ads">Add sample items</button>'}<button class="btn ghost" id="wipe">Delete everything</button></div></section>`;
-  const setPlace=async(name,lat,lon)=>{S.place={name,lat:+(+lat).toFixed(3),lon:+(+lon).toFixed(3)};saveS();ST.plan={};saveST();toast('Workplace set: '+name);render();await loadWeather(true);render()};
+  const setPlace=async(name,lat,lon)=>{S.place={name,lat:+(+lat).toFixed(3),lon:+(+lon).toFixed(3)};saveS();clearPlans();saveST();toast('Workplace set: '+name);render();await loadWeather(true);render()};
   $('#geo').onsubmit=async e=>{e.preventDefault();const q=$('#g-q').value.trim();if(!q)return;const r=$('#g-res');r.innerHTML='<p class="muted small">Searching…</p>';
     const res=[];
     const om=fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&name='+encodeURIComponent(q)).then(x=>x.json()).then(j=>(j.results||[]).map(p=>({name:[p.name,p.country].filter(Boolean).join(', '),sub:[p.admin1,p.country].filter(Boolean).join(', '),lat:p.latitude,lon:p.longitude}))).catch(()=>[]);
@@ -711,15 +719,15 @@ function vSetup(){
     navigator.geolocation.getCurrentPosition(async pos=>{const {latitude:la,longitude:lo}=pos.coords;let name='My workplace';
       try{const j=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=en&lat='+la+'&lon='+lo).then(x=>x.json());const a=j.address||{};name=[a.suburb||a.neighbourhood||a.town||a.city_district,a.city||a.town||a.village].filter(Boolean).filter((v,i,arr)=>arr.indexOf(v)===i).join(', ')||name}catch{}
       setPlace(name,la,lo)},()=>toast('Location permission was refused'),{enableHighAccuracy:false,timeout:15000})};
-  [['h-m','morningHour'],['h-l','leaveHour'],['h-e','eveningHour']].forEach(([id,k])=>$('#'+id).onchange=e=>{S[k]=+e.target.value;saveS();ST.plan={};saveST()});
+  [['h-m','morningHour'],['h-l','leaveHour'],['h-e','eveningHour']].forEach(([id,k])=>$('#'+id).onchange=e=>{S[k]=+e.target.value;saveS();clearPlans();saveST()});
   document.querySelectorAll('[data-lim]').forEach(i=>i.onchange=()=>{const k=i.dataset.lim;S.limits[k]=Math.max(0,Math.min(99,parseInt(i.value)||0));saveS();
     items.filter(x=>x.type===k).forEach(x=>{const d=S.limits[k]>0&&(x.wears||0)>=S.limits[k];if(d!==!!x.dirty){x.dirty=d;putItem(x)}});badge()});
   $('#rem').onchange=async e=>{if(e.target.checked){try{const p=await Notification.requestPermission();if(p!=='granted'){e.target.checked=false;toast('Notifications are blocked for this page');return}}catch{e.target.checked=false;toast('Notifications are not available here');return}}S.remind=e.target.checked;saveS()};
-  $('#ai-on').onchange=e=>{S.ai=e.target.checked;saveS();ST.plan={};saveST();uiAI();if(S.ai)aiAnalyse()};uiAI();
-  const ar=$('#ai-reset');ar&&(ar.onclick=()=>{ST.taste=null;ST.tasteN=0;items.forEach(i=>{if(i.pref){i.pref=0;putItem(i)}});ST.plan={};saveST();toast('Learned taste cleared');render()});
+  $('#ai-on').onchange=e=>{S.ai=e.target.checked;saveS();clearPlans();saveST();uiAI();if(S.ai)aiAnalyse()};uiAI();
+  const ar=$('#ai-reset');ar&&(ar.onclick=()=>{ST.taste=null;ST.tasteN=0;items.forEach(i=>{if(i.pref){i.pref=0;putItem(i)}});clearPlans();saveST();toast('Learned taste cleared');render()});
   $('#exp').onclick=()=>{try{const blob=new Blob([JSON.stringify({app:'closet',v:1,settings:S,state:ST,items})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='closet-backup-'+dkey()+'.json';document.body.append(a);a.click();a.remove();toast('Backup saved')}catch{toast('Downloads are blocked here')}};
   $('#impb').onclick=()=>$('#imp').click();
-  const rms=$('#rms');rms&&(rms.onclick=async()=>{for(const i of items.filter(i=>i.sample))await delItem(i.id);ST.plan={};saveST();render()});
+  const rms=$('#rms');rms&&(rms.onclick=async()=>{for(const i of items.filter(i=>i.sample))await delItem(i.id);clearPlans();saveST();render()});
   const ads=$('#ads');ads&&(ads.onclick=async()=>{await addSamples();render()});
   $('#wipe').onclick=()=>{sheet(`<div class="hd"><h2>Delete everything?</h2><button class="x" data-close aria-label="Close">×</button></div><p>This removes every item, photo and setting from this browser. Save a backup first if you might want it back.</p><div class="row"><button class="btn pri" id="wipe2">Delete everything</button><button class="btn" data-close>Cancel</button></div>`);
     $('#wipe2').onclick=async()=>{for(const i of [...items])await delItem(i.id);try{['settings','state','wx'].forEach(k=>localStorage.removeItem('closet.'+k))}catch{}S={...DEF_SETTINGS,limits:{...DEF_SETTINGS.limits}};ST={important:{},plan:{},worn:{},manual:{},notified:{}};closeSheet();location.hash='#today';render()}};
