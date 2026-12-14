@@ -314,6 +314,18 @@ async function aiLoad(){if(AI.model)return;if(AI.loading)return AI.loading;
     AI.model=await AI.lib.CLIPVisionModelWithProjection.from_pretrained(AI_MODEL,{dtype:'q8',progress_callback:cb});
     AI.msg='';AI.pct=1;uiAI()})();
   try{await AI.loading}catch(e){AI.loading=null;throw e}}
+const CLS={type:{top:['a shirt','a t-shirt','a polo shirt','a dress shirt'],layer:['a sweater','a cardigan','a hoodie','a sweatshirt','a knitted pullover'],outer:['a jacket','a coat','a blazer','a parka'],bottom:['trousers','jeans','chinos','shorts'],shoes:['shoes','sneakers','boots','loafers']},
+  warmth:{0:['light thin summer clothing'],1:['medium weight clothing'],2:['warm thick winter clothing']},
+  formality:{0:['casual streetwear clothing'],1:['smart casual clothing'],2:['formal business office clothing']}};
+async function textEmbeds(){const key='closet.textemb2';try{const c=JSON.parse(localStorage.getItem(key)||'null');if(c&&c.model===AI_MODEL)return c.e}catch{}
+  await aiLoad();AI.msg='Downloading the item recogniser (first time only)';uiAI();
+  const tok=await AI.lib.AutoTokenizer.from_pretrained(AI_MODEL);const tm=await AI.lib.CLIPTextModelWithProjection.from_pretrained(AI_MODEL,{dtype:'q8'});
+  const e={};for(const [k,groups] of Object.entries(CLS)){e[k]={};for(const [lab,phr] of Object.entries(groups)){const t=phr.map(x=>'a photo of '+x);const o=await tm(tok(t,{padding:true,truncation:true}));
+    const d=o.text_embeds.data,n=o.text_embeds.dims[1];const m=new Array(n).fill(0);for(let i=0;i<t.length;i++){const v=unit(Array.from(d.slice(i*n,(i+1)*n)));for(let j=0;j<n;j++)m[j]+=v[j]}e[k][lab]=unit(m).map(x=>Math.round(x*1e4)/1e4)}}
+  try{localStorage.setItem(key,JSON.stringify({model:AI_MODEL,e}))}catch{}AI.msg='';uiAI();return e}
+async function classify(emb){/* what the item is, from the photo alone */
+  const T=await textEmbeds();const best=k=>Object.entries(T[k]).map(([l,v])=>[l,dot(emb,v)]).sort((a,b)=>b[1]-a[1])[0][0];
+  return {type:best('type'),warmth:+best('warmth'),formality:+best('formality')}}
 async function embedImg(src){/* flatten the cut-out onto white so transparency reads as background */
   const im=await loadImg(src);const c=document.createElement('canvas');const sz=256,sc=Math.min(sz/im.naturalWidth,sz/im.naturalHeight);
   c.width=sz;c.height=sz;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,sz,sz);x.drawImage(im,(sz-im.naturalWidth*sc)/2,(sz-im.naturalHeight*sc)/2,im.naturalWidth*sc,im.naturalHeight*sc);
@@ -337,7 +349,7 @@ function aiTerms(parts){/* style coherence and taste match for one candidate out
   return {coh:s/n,taste:T?dot(outfitVec(parts.map(p=>p.it.id)),T):null}}
 
 /* ---------- outfit engine ---------- */
-const clean=t=>items.filter(i=>i.type===t&&!i.dirty);
+const clean=t=>items.filter(i=>(t==='top'?i.type==='top'||i.type==='layer':i.type===t)&&!i.dirty);
 function needs(w){const t=w?w.t:15,rain=w?w.rain:0;
   return {top:t>=22?1:t>=12?2:2.6,bottom:t>=24?1:t>=8?2:2.6,layer:t<16,layerW:t<6?3:2,outer:t<11||rain>=50,outerW:t<2?3:t<8?2.4:1.4,rain:rain>=50}}
 function itemScore(it,role,n,form,seed){
@@ -351,6 +363,7 @@ function itemScore(it,role,n,form,seed){
   s+=Math.min(since,7)*.22;
   s+=(it.pref||0)*.25;
   s+=hash(seed+it.id)*.9;
+  if(role==='top'&&it.type==='layer')s-=.3;
   return s}
 function build(dateKey,form,seed,n,avoidTop,avoidSet){
   const pick=(role,k)=>clean(role).map(it=>({it,s:itemScore(it,role,n,form,seed)-(avoidSet&&avoidSet.has(it.id)?.8:0)})).sort((a,b)=>b.s-a.s).slice(0,k);
@@ -360,7 +373,7 @@ function build(dateKey,form,seed,n,avoidTop,avoidSet){
   const recent=new Set();for(const [d,w] of Object.entries(ST.worn)){const g=daysBetween(d,dateKey);if(g>0&&g<=7&&w.ids){const ws=w.ids.map(byId).filter(Boolean);for(const a of ws)if(a.type==='top')for(const b of ws)if(b.type==='bottom')recent.add(a.id+'|'+b.id)}}
   const cands=[];
   for(const t of tops)for(const b of bots)for(const sh of (shoes.length?shoes:[null])){
-    const l=layers[0]?layers.reduce((a,x)=>{const v=x.s+harmony([t.it.color,b.it.color,x.it.color]);return v>a.v?{x,v}:a},{x:null,v:-1e9}).x:null;
+    const l=layers[0]&&t.it.type!=='layer'?layers.reduce((a,x)=>{const v=x.s+harmony([t.it.color,b.it.color,x.it.color]);return v>a.v?{x,v}:a},{x:null,v:-1e9}).x:null;
     const o=outers[0]?outers.reduce((a,x)=>{const v=x.s+harmony([t.it.color,b.it.color,x.it.color]);return v>a.v?{x,v}:a},{x:null,v:-1e9}).x:null;
     const parts=[t,b,sh,l,o].filter(Boolean);
     const cols=parts.filter(p=>p.it.type!=='shoes').map(p=>p.it.color);
@@ -591,7 +604,7 @@ function vToday(){
   if(dayView==null)dayView=now.getHours()>=S.eveningHour||(ST.worn[today]&&now.getHours()>=14)?'tomorrow':'today';
   const k=dayView==='today'?today:tomorrow;
   const el=$('#view');
-  const empty=!items.some(i=>i.type==='top')||!items.some(i=>i.type==='bottom');
+  const empty=!items.some(i=>i.type==='top'||i.type==='layer')||!items.some(i=>i.type==='bottom');
   const w=dayWeather(k);const p=empty?null:getPlan(k);const worn=ST.worn[k];
   if(p&&worn){restoreWorn(p,k);saveST()}
   const o=p&&p.outfits[p.sel]||p&&p.outfits[0];
@@ -736,6 +749,11 @@ async function processPhoto(){if(!draft||!draft.orig)return;
     }
     if(!draft)return;
     draft.img=out.img;draft.color=out.color;$('#i-col').value=out.color;$('#i-cn').textContent=colourName(out.color);
+    if(S.ai&&draft._new){const d0=draft;(async()=>{try{msg('Recognising the item…');await aiLoad();const emb=await embedImg(out.img);const c=await classify(emb);if(draft!==d0)return;
+      const nb=items.filter(i=>i.emb&&!i.sample);if(nb.length>=4){const g=suggestTags(emb,1);c.warmth=g.warmth;c.formality=g.formality}
+      Object.assign(draft,{type:c.type,warmth:c.warmth,formality:c.formality,emb,embOf:out.img.length});
+      document.querySelectorAll('#sheet-body .opts').forEach(g=>{const k=g.dataset.k;if(!(k in c))return;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(draft[k])===x.dataset.v))});
+      const wp=$('#wpw');wp&&wp.classList.toggle('hide',draft.type!=='outer');toast('AI thinks this is: '+TYPES[c.type].label+'. Change it if not.')}catch(err){console.warn('classify failed',err)}})()}
     drop.innerHTML=`<img src="${esc(out.img)}" alt="">`;$('#photo').textContent='Replace photo';
     if(!$('#rotl')){const sp=document.createElement('span');sp.className='row';sp.style.gap='6px';sp.innerHTML='<button class="btn sm ghost" id="rotl" type="button">⟲ Rotate</button><button class="btn sm ghost" id="rotr" type="button">Rotate ⟳</button>';$('#photo').parentElement.append(sp);
       const rot=async dir=>{if(!draft||!draft.img)return;draft.img=await rotateURL(draft.img,dir);if(draft.orig)draft.orig=await rotateURL(draft.orig,dir);delete draft.emb;delete draft.embOf;$('#drop').innerHTML=`<img src="${esc(draft.img)}" alt="">`};
@@ -765,14 +783,14 @@ $('#multi').onchange=async e=>{const files=[...e.target.files];e.target.value=''
       let out=await finish(cut,{straighten:true});
       const im=await loadImg(out.img);const ratio=im.naturalHeight/im.naturalWidth;let emb=null;
       if(S.ai){try{await aiLoad();emb=await embedImg(out.img)}catch{}}
-      const g=suggestTags(emb,ratio);
+      const g=suggestTags(emb,ratio);if(emb){try{const c=await classify(emb);g.type=c.type;if(g.by!=='ai'){g.warmth=c.warmth;g.formality=c.formality}g.by='ai'}catch(err){console.warn('classify failed',err)}}
       if(g.type==='bottom'||g.type==='shoes'){const t=document.createElement('canvas');t.width=im.naturalWidth;t.height=im.naturalHeight;t.getContext('2d').drawImage(im,0,0);out=await finish(t,{straighten:true,type:g.type})}
       list.push({id:uid(),name:'',type:g.type,color:out.color,warmth:g.warmth,formality:g.formality,waterproof:false,img:out.img,orig,emb:emb||undefined,embOf:emb?out.img.length:undefined,wears:0,dirty:false,pref:0,created:Date.now(),_by:g.by})}
     catch(err){console.warn('photo failed',err)}}
   if(stop||!list.length){if(!stop)toast('Those photos could not be read');return}
   const opt=(it,key,arr)=>`<div class="opts" data-i="${it.id}" data-k="${key}">${arr.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${String(it[key])===String(v)}">${l}</button>`).join('')}</div>`;
   sheet(`<div class="hd"><h2>Check ${list.length} new item${list.length>1?'s':''}</h2><button class="x" data-close aria-label="Close">×</button></div>
-    <p class="muted small">${list.some(x=>x._by==='ai')?'The AI guessed type, warmth and style from your other clothes.':'Type is guessed from the shape. Once you have a few items and Smart styling is on, it also guesses warmth and style.'} Fix anything that's off, then save.</p>
+    <p class="muted small">${list.some(x=>x._by==='ai')?'The AI recognised each item and guessed warmth and style.':'Type is guessed from the shape. Once you have a few items and Smart styling is on, it also guesses warmth and style.'} Fix anything that's off, then save.</p>
     ${list.map(it=>`<div class="li" style="grid-template-columns:72px minmax(0,1fr);align-items:start"><div style="display:grid;gap:4px;justify-items:center"><img src="${esc(it.img)}" alt="" data-img="${it.id}" style="width:72px;height:72px;object-fit:contain"><button class="btn sm ghost" type="button" data-rot="${it.id}" aria-label="Rotate">⟳</button></div><div style="display:grid;gap:6px"><input type="text" data-name="${it.id}" placeholder="${esc(colourName(it.color))} item" maxlength="60">${opt(it,'type',Object.entries(TYPES).map(([k,v])=>[k,v.label]))}${opt(it,'warmth',WARM.map((l,i)=>[i,l]))}${opt(it,'formality',FORM.map((l,i)=>[i,l]))}</div></div>`).join('')}
     <div class="row"><button class="btn pri" id="m-save">Save all</button></div>`);
   const sb=$('#sheet-body');
@@ -838,6 +856,8 @@ function vSetup(){
     <p class="muted small">A web page can't ring like an alarm. Reminders show while the app is open or in a background tab. For a dependable wake-up, add this page to your home screen and open it when your phone alarm goes off.</p></section>
   <section class="sec"><h2>Photo cut-outs</h2><p class="muted small">Redo the background removal on every item with the latest cut-out (cleaner edges, only the main item kept). Items added before originals were saved are skipped; use Replace photo on those.</p>
     <div class="row"><button class="btn" id="reproc" type="button">Redo all cut-outs</button><span class="small muted" id="reproc-msg">${items.filter(i=>i.orig&&!i.keepBg).length} item(s) can be redone.</span></div></section>
+  <section class="sec"><h2>Item types</h2><p class="muted small">Let the AI look at every photo and suggest the right type (for example sweaters as Layer). Sweaters saved as Layer can still be suggested on their own as a top on mild days.</p>
+    <div class="row"><button class="btn" id="recls" type="button">Check all item types</button><span class="small muted" id="recls-msg"></span></div></section>
   <section class="sec"><h2>Smart styling</h2><p class="muted small">An AI model runs on your phone to understand each photo, see which pieces share a style, and learn from what you wear. It's free, needs no account, and your photos never leave the phone. The first time it downloads about 90 MB (use Wi-Fi), then it works from the phone's cache.</p>
     <label class="sw2"><input type="checkbox" id="ai-on" ${S.ai?'checked':''}> Use on-device AI for outfit picks</label><p class="small" id="ai-status"></p>
     ${ST.taste?'<button class="btn sm ghost" id="ai-reset" type="button">Forget what it learned</button>':''}</section>
@@ -871,6 +891,17 @@ function vSetup(){
         const out=await finish(await aiCut(c,(t)=>{m&&(m.textContent=`Redoing ${n} of ${list.length}: ${t}`)},it.type),{straighten:true,type:it.type});
         it.img=out.img;delete it.emb;delete it.embOf;await putItem(it)}catch(err){console.warn(err);fail++}}
     b.disabled=false;m&&(m.textContent=fail?`Done, ${fail} could not be redone (the cut-out tool may not have loaded).`:'Done.');aiAnalyse()};
+  $('#recls').onclick=async e=>{const b=e.target,m=$('#recls-msg');if(!S.ai){S.ai=true;saveS();$('#ai-on').checked=true}
+    b.disabled=true;const ch=[];try{await aiLoad();const list=items.filter(i=>!i.sample);let n=0;
+      for(const it of list){m.textContent=`Checking ${++n} of ${list.length}…`;if(!it.emb||it.embOf!==it.img.length){it.emb=await embedImg(it.img);it.embOf=it.img.length;await putItem(it)}
+        const c=await classify(it.emb);if(c.type!==it.type)ch.push({it,to:c.type})}}
+    catch(err){console.warn(err);m.textContent='The AI could not load. Check your connection and try again.';b.disabled=false;return}
+    b.disabled=false;m.textContent=ch.length?'':'All types look right.';if(!ch.length)return;
+    sheet(`<div class="hd"><h2>Suggested type changes</h2><button class="x" data-close aria-label="Close">×</button></div><p class="muted small">Untick any you want to keep as they are.</p>
+      <div class="list">${ch.map((c,i)=>`<label class="li" style="grid-template-columns:44px minmax(0,1fr) auto"><img src="${esc(c.it.img)}" alt=""><div><strong class="small">${esc(c.it.name)}</strong><div class="small muted">${TYPES[c.it.type].label} → <strong>${TYPES[c.to].label}</strong></div></div><input type="checkbox" data-ch="${i}" checked style="width:22px;height:22px;accent-color:var(--acc)"></label>`).join('')}</div>
+      <div class="row"><button class="btn pri" id="ch-apply">Apply changes</button></div>`);
+    $('#ch-apply').onclick=async()=>{let k=0;for(const x of document.querySelectorAll('[data-ch]'))if(x.checked){const c=ch[+x.dataset.ch];c.it.type=c.to;const lim=S.limits[c.to];c.it.dirty=lim>0&&(c.it.wears||0)>=lim;await putItem(c.it);k++}
+      clearPlans();saveST();closeSheet();toast(`Updated ${k} item${k===1?'':'s'}`);render()}};
   $('#ai-on').onchange=e=>{S.ai=e.target.checked;saveS();clearPlans();saveST();uiAI();if(S.ai)aiAnalyse()};uiAI();
   const ar=$('#ai-reset');ar&&(ar.onclick=()=>{ST.taste=null;ST.tasteN=0;items.forEach(i=>{if(i.pref){i.pref=0;putItem(i)}});clearPlans();saveST();toast('Learned taste cleared');render()});
   $('#exp').onclick=shareBackup;
