@@ -686,7 +686,7 @@ function openItem(it){
   const opt=(key,arr)=>`<div class="opts" role="group" data-k="${key}">${arr.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${String(draft[key])===String(v)}">${l}</button>`).join('')}</div>`;
   sheet(`<div class="hd"><h2>${it?'Edit item':'Add item'}</h2><button class="x" data-close aria-label="Close">×</button></div>
   <div class="drop" id="drop">${draft.img?`<img src="${esc(draft.img)}" alt="">`:'<p><strong>Choose a photo</strong></p><p class="small muted">On your phone this can open the camera.<br>Plain background works best.</p>'}</div>
-  <div class="row"><button class="btn" id="photo">${draft.img?'Replace photo':'Choose photo'}</button><label class="sw2 small"><input type="checkbox" id="keepbg" ${draft.keepBg?'checked':''}> Keep background</label>${draft.orig?'<button class="btn sm ghost" id="redo" type="button">Redo cut-out</button>':''}</div>
+  <div class="row"><button class="btn" id="photo">${draft.img?'Replace photo':'Choose photo'}</button><label class="sw2 small"><input type="checkbox" id="keepbg" ${draft.keepBg?'checked':''}> Keep background</label>${draft.orig?'<button class="btn sm ghost" id="redo" type="button">Redo cut-out</button>':''}${draft.img?'<span class="row" style="gap:6px"><button class="btn sm ghost" id="rotl" type="button" aria-label="Rotate left">⟲ Rotate</button><button class="btn sm ghost" id="rotr" type="button" aria-label="Rotate right">Rotate ⟳</button></span>':''}</div>
   <label class="f">Name<input type="text" id="i-name" value="${esc(draft.name)}" placeholder="e.g. White oxford shirt" maxlength="60"></label>
   <div class="f"><span>Type</span>${opt('type',Object.entries(TYPES).map(([k,v])=>[k,v.label]))}</div>
   <div class="f"><span>Warmth</span>${opt('warmth',WARM.map((l,i)=>[i,l]))}</div>
@@ -701,6 +701,9 @@ function openItem(it){
   $('#i-col').oninput=e=>{draft.color=e.target.value;$('#i-cn').textContent=colourName(draft.color)};
   $('#keepbg').onchange=e=>{draft.keepBg=e.target.checked;if(draft.orig)processPhoto();else if(draft.img&&draft.keepBg)toast('This item was saved before originals were kept. Use Replace photo to change it.')};
   const rd=$('#redo');rd&&(rd.onclick=()=>processPhoto());
+  const rot=async dir=>{if(!draft||!draft.img)return;draft.img=await rotateURL(draft.img,dir);if(draft.orig)draft.orig=await rotateURL(draft.orig,dir);delete draft.emb;delete draft.embOf;
+    $('#drop').innerHTML=`<img src="${esc(draft.img)}" alt="">`};
+  const rl=$('#rotl'),rr=$('#rotr');rl&&(rl.onclick=()=>rot(-1));rr&&(rr.onclick=()=>rot(1));
   $('#photo').onclick=()=>$('#pick').click();$('#drop').onclick=()=>!draft.img&&$('#pick').click();
   $('#i-save').onclick=async()=>{draft.name=$('#i-name').value.trim()||colourName(draft.color)+' '+TYPES[draft.type].label.toLowerCase();draft.waterproof=$('#i-wp').checked;
     const isNew=draft._new;delete draft._new;
@@ -709,6 +712,11 @@ function openItem(it){
   const dt=$('#i-dirty');dt&&(dt.onclick=async()=>{const x=byId(it.id);x.dirty=!x.dirty;if(!x.dirty)x.wears=0;await putItem(x);closeSheet();render()});
   const dl=$('#i-del');dl&&(dl.onclick=async()=>{const x=byId(it.id);await delItem(it.id);closeSheet();render();toast('Deleted '+x.name,async()=>{await putItem(x);render()})});
 }
+async function rotateURL(url,dir){/* dir 1 = clockwise, -1 = anticlockwise */
+  const im=await loadImg(url);const c=document.createElement('canvas');c.width=im.naturalHeight;c.height=im.naturalWidth;const x=c.getContext('2d');
+  x.translate(c.width/2,c.height/2);x.rotate(dir*Math.PI/2);x.drawImage(im,-im.naturalWidth/2,-im.naturalHeight/2);
+  if(url.startsWith('data:image/jpeg'))return c.toDataURL('image/jpeg',.85);
+  let u=c.toDataURL('image/webp',.86);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/png');return u}
 async function processPhoto(){if(!draft||!draft.orig)return;
   const drop=$('#drop'),save=$('#i-save');save.disabled=true;
   drop.innerHTML='<div class="spin"></div><p class="msg" id="pmsg">Preparing photo…</p><div class="prog"><i id="pbar"></i></div>';
@@ -724,6 +732,9 @@ async function processPhoto(){if(!draft||!draft.orig)return;
     if(!draft)return;
     draft.img=out.img;draft.color=out.color;$('#i-col').value=out.color;$('#i-cn').textContent=colourName(out.color);
     drop.innerHTML=`<img src="${esc(out.img)}" alt="">`;$('#photo').textContent='Replace photo';
+    if(!$('#rotl')){const sp=document.createElement('span');sp.className='row';sp.style.gap='6px';sp.innerHTML='<button class="btn sm ghost" id="rotl" type="button">⟲ Rotate</button><button class="btn sm ghost" id="rotr" type="button">Rotate ⟳</button>';$('#photo').parentElement.append(sp);
+      const rot=async dir=>{if(!draft||!draft.img)return;draft.img=await rotateURL(draft.img,dir);if(draft.orig)draft.orig=await rotateURL(draft.orig,dir);delete draft.emb;delete draft.embOf;$('#drop').innerHTML=`<img src="${esc(draft.img)}" alt="">`};
+      $('#rotl').onclick=()=>rot(-1);$('#rotr').onclick=()=>rot(1)}
   }catch(err){console.warn(err);drop.innerHTML='<p class="msg">That photo could not be read. Try another one.</p>'}
   save.disabled=!draft||!draft.img}
 $('#pick').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!draft)return;
@@ -757,9 +768,10 @@ $('#multi').onchange=async e=>{const files=[...e.target.files];e.target.value=''
   const opt=(it,key,arr)=>`<div class="opts" data-i="${it.id}" data-k="${key}">${arr.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${String(it[key])===String(v)}">${l}</button>`).join('')}</div>`;
   sheet(`<div class="hd"><h2>Check ${list.length} new item${list.length>1?'s':''}</h2><button class="x" data-close aria-label="Close">×</button></div>
     <p class="muted small">${list.some(x=>x._by==='ai')?'The AI guessed type, warmth and style from your other clothes.':'Type is guessed from the shape. Once you have a few items and Smart styling is on, it also guesses warmth and style.'} Fix anything that's off, then save.</p>
-    ${list.map(it=>`<div class="li" style="grid-template-columns:72px minmax(0,1fr);align-items:start"><img src="${esc(it.img)}" alt="" style="width:72px;height:72px"><div style="display:grid;gap:6px"><input type="text" data-name="${it.id}" placeholder="${esc(colourName(it.color))} item" maxlength="60">${opt(it,'type',Object.entries(TYPES).map(([k,v])=>[k,v.label]))}${opt(it,'warmth',WARM.map((l,i)=>[i,l]))}${opt(it,'formality',FORM.map((l,i)=>[i,l]))}</div></div>`).join('')}
+    ${list.map(it=>`<div class="li" style="grid-template-columns:72px minmax(0,1fr);align-items:start"><div style="display:grid;gap:4px;justify-items:center"><img src="${esc(it.img)}" alt="" data-img="${it.id}" style="width:72px;height:72px;object-fit:contain"><button class="btn sm ghost" type="button" data-rot="${it.id}" aria-label="Rotate">⟳</button></div><div style="display:grid;gap:6px"><input type="text" data-name="${it.id}" placeholder="${esc(colourName(it.color))} item" maxlength="60">${opt(it,'type',Object.entries(TYPES).map(([k,v])=>[k,v.label]))}${opt(it,'warmth',WARM.map((l,i)=>[i,l]))}${opt(it,'formality',FORM.map((l,i)=>[i,l]))}</div></div>`).join('')}
     <div class="row"><button class="btn pri" id="m-save">Save all</button></div>`);
   const sb=$('#sheet-body');
+  sb.querySelectorAll('[data-rot]').forEach(b=>b.onclick=async()=>{const it=list.find(x=>x.id===b.dataset.rot);it.img=await rotateURL(it.img,1);if(it.orig)it.orig=await rotateURL(it.orig,1);delete it.emb;delete it.embOf;sb.querySelector(`[data-img="${it.id}"]`).src=it.img});
   sb.querySelectorAll('.opts').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b)return;const it=list.find(x=>x.id===g.dataset.i),k=g.dataset.k;it[k]=k==='type'?b.dataset.v:+b.dataset.v;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   $('#m-save').onclick=async()=>{for(const it of list){const v=sb.querySelector(`[data-name="${it.id}"]`).value.trim();it.name=v||colourName(it.color)+' '+TYPES[it.type].label.toLowerCase();delete it._by;if(!it.emb){delete it.emb;delete it.embOf}await putItem(it)}
     closeSheet();toast(`Added ${list.length} item${list.length>1?'s':''}`);render();aiAnalyse()};
