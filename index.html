@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Closet</title>
-<meta name="claude:search" content="A personal morning outfit planner. You photograph each clothing item, the app cuts out the background, then each morning it suggests a work outfit from clean clothes that suits the day's weather, with a more professional alternative and a spoken weather briefing. It tracks wears so dirty items are skipped until laundry is done. Looks like a clean wardrobe app with garment cut-outs on soft grey panels and a bright orange accent.">
+<meta name="claude:search" content="A personal morning outfit planner. You photograph each clothing item, the app cuts out the background, then each morning it suggests a work outfit from clean clothes that suits the day's weather, with a more professional alternative and a spoken weather briefing. An optional on-device AI learns which pieces you like together. It tracks wears so dirty items are skipped until laundry is done. Looks like a clean wardrobe app with garment cut-outs on soft grey panels and a bright orange accent.">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -275,6 +275,41 @@ function dayWeather(k){
   return null;
 }
 
+/* ---------- on-device AI (CLIP image embeddings) ---------- */
+const AI_MODEL='Xenova/clip-vit-base-patch32';
+const AI={lib:null,proc:null,model:null,loading:null,busy:false,msg:'',pct:0};
+const dot=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s};
+const unit=v=>{let n=Math.sqrt(dot(v,v))||1;return v.map(x=>x/n)};
+async function aiLoad(){if(AI.model)return;if(AI.loading)return AI.loading;
+  AI.loading=(async()=>{AI.msg='Downloading the style model (first time only)';uiAI();
+    AI.lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js');
+    const prog={};const cb=e=>{if(e.status==='progress'&&e.total){prog[e.file]=[e.loaded,e.total];let a=0,b=0;for(const [l,t] of Object.values(prog)){a+=l;b+=t}AI.pct=a/b;uiAI()}};
+    AI.proc=await AI.lib.AutoProcessor.from_pretrained(AI_MODEL,{progress_callback:cb});
+    AI.model=await AI.lib.CLIPVisionModelWithProjection.from_pretrained(AI_MODEL,{dtype:'q8',progress_callback:cb});
+    AI.msg='';AI.pct=1;uiAI()})();
+  try{await AI.loading}catch(e){AI.loading=null;throw e}}
+async function embedImg(src){/* flatten the cut-out onto white so transparency reads as background */
+  const im=await loadImg(src);const c=document.createElement('canvas');const sz=256,sc=Math.min(sz/im.naturalWidth,sz/im.naturalHeight);
+  c.width=sz;c.height=sz;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,sz,sz);x.drawImage(im,(sz-im.naturalWidth*sc)/2,(sz-im.naturalHeight*sc)/2,im.naturalWidth*sc,im.naturalHeight*sc);
+  const raw=await AI.lib.RawImage.fromURL(c.toDataURL('image/jpeg',.9));
+  const out=await AI.model(await AI.proc(raw));return unit(Array.from(out.image_embeds.data)).map(v=>Math.round(v*1e4)/1e4)}
+async function aiAnalyse(){if(!S.ai||AI.busy)return;const todo=items.filter(i=>!i.emb||i.embOf!==i.img.length);if(!todo.length){uiAI();return}
+  AI.busy=true;try{await aiLoad();let n=0;for(const it of todo){AI.msg=`Learning your clothes: ${++n} of ${todo.length}`;uiAI();try{it.emb=await embedImg(it.img);it.embOf=it.img.length;await putItem(it)}catch(e){console.warn('embed failed',e)}}
+    AI.msg='';uiAI();for(const d of Object.keys(ST.plan))if(!ST.worn[d]&&!(ST.plan[d]||{}).locked)delete ST.plan[d];saveST();if(route==='today'&&!dlg.open)render()}
+  catch(e){console.warn('AI unavailable',e);AI.msg='The style model could not load. Check your connection and try again.';uiAI()}
+  AI.busy=false}
+function uiAI(){const tdy=document.getElementById('ai-today');if(tdy)tdy.textContent=AI.msg?AI.msg+(AI.pct&&AI.pct<1&&!AI.model?' '+Math.round(AI.pct*100)+'%':''):'';const el=document.getElementById('ai-status');if(!el)return;const done=items.filter(i=>i.emb).length;
+  el.textContent=AI.msg?AI.msg+(AI.pct&&AI.pct<1&&!AI.model?' '+Math.round(AI.pct*100)+'%':''):S.ai?`On. ${done} of ${items.length} items analysed.`:'Off.'}
+/* taste: running average of the outfits you actually wear */
+const outfitVec=ids=>{const v=ids.map(byId).filter(i=>i&&i.emb).map(i=>i.emb);if(!v.length)return null;const m=new Array(v[0].length).fill(0);for(const e of v)for(let i=0;i<e.length;i++)m[i]+=e[i];return unit(m)};
+function learnTaste(ids,w){const v=outfitVec(ids);if(!v)return;const T=ST.taste;
+  ST.taste=T&&T.length===v.length?unit(T.map((t,i)=>t*(1-Math.abs(w))+v[i]*w)).map(x=>Math.round(x*1e4)/1e4):(w>0?v:null);ST.tasteN=(ST.tasteN||0)+(w>0?1:0);saveST()}
+function aiTerms(parts){/* style coherence and taste match for one candidate outfit */
+  const e=parts.map(p=>p.it.emb).filter(Boolean);if(!S.ai||e.length<2||e.length<parts.length)return null;
+  let s=0,n=0;for(let i=0;i<e.length;i++)for(let j=i+1;j<e.length;j++){s+=dot(e[i],e[j]);n++}
+  const T=ST.taste&&ST.tasteN>=2?ST.taste:null;
+  return {coh:s/n,taste:T?dot(outfitVec(parts.map(p=>p.it.id)),T):null}}
+
 /* ---------- outfit engine ---------- */
 const clean=t=>items.filter(i=>i.type===t&&!i.dirty);
 function needs(w){const t=w?w.t:15,rain=w?w.rain:0;
@@ -296,7 +331,7 @@ function build(dateKey,form,seed,n,avoidTop,avoidSet){
   const tops=pick('top',8).filter(x=>!avoidTop||x.it.id!==avoidTop),bots=pick('bottom',8),shoes=pick('shoes',5);
   const layers=n.layer?pick('layer',5):[],outers=n.outer?pick('outer',5):[];
   if(!tops.length||!bots.length)return null;
-  let best=null;
+  const cands=[];
   for(const t of tops)for(const b of bots)for(const sh of (shoes.length?shoes:[null])){
     const l=layers[0]?layers.reduce((a,x)=>{const v=x.s+harmony([t.it.color,b.it.color,x.it.color]);return v>a.v?{x,v}:a},{x:null,v:-1e9}).x:null;
     const o=outers[0]?outers.reduce((a,x)=>{const v=x.s+harmony([t.it.color,b.it.color,x.it.color]);return v>a.v?{x,v}:a},{x:null,v:-1e9}).x:null;
@@ -304,9 +339,15 @@ function build(dateKey,form,seed,n,avoidTop,avoidSet){
     const cols=parts.filter(p=>p.it.type!=='shoes').map(p=>p.it.color);
     let sc=parts.reduce((a,p)=>a+p.s,0)+1.6*harmony(cols);
     const tl=hsl(t.it.color).l,bl=hsl(b.it.color).l;if(Math.abs(tl-bl)<.07&&colourName(t.it.color)===colourName(b.it.color))sc-=.6;
-    if(!best||sc>best.sc)best={sc,ids:{top:t.it.id,bottom:b.it.id,shoes:sh&&sh.it.id,layer:l&&l.it.id,outer:o&&o.it.id}};
+    cands.push({sc,ai:aiTerms(parts),ids:{top:t.it.id,bottom:b.it.id,shoes:sh&&sh.it.id,layer:l&&l.it.id,outer:o&&o.it.id}});
   }
+  const z=k=>{const v=cands.map(c=>c.ai&&c.ai[k]).filter(x=>x!=null);if(v.length<3)return null;const m=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1;return x=>(x-m)/sd};
+  const zc=z('coh'),zt=z('taste');
+  for(const c of cands){if(!c.ai)continue;c.ai.zc=zc?zc(c.ai.coh):0;c.ai.zt=zt&&c.ai.taste!=null?zt(c.ai.taste):0;c.sc+=.6*c.ai.zc+1.1*c.ai.zt}
+  let best=null;for(const c of cands)if(!best||c.sc>best.sc)best=c;
+  if(best&&best.ai)AIWHY[Object.values(best.ids).filter(Boolean).join()]=best.ai;
   return best&&best.ids}
+const AIWHY={};
 const avgForm=o=>{const v=Object.values(o).filter(Boolean).map(id=>byId(id)).filter(Boolean).filter(i=>i.type!=='shoes');return v.reduce((a,i)=>a+i.formality,0)/(v.length||1)};
 function makePlan(k,shuffle){
   const w=dayWeather(k),n=needs(w);const imp=!!ST.important[k];const seed=k+':'+(shuffle||0);
@@ -353,6 +394,7 @@ function reason(o,w){const n=needs(w);const r=[];
   if(w){if(n.outer&&n.rain)r.push('rain likely, so a jacket');else if(n.outer)r.push('cold, so outerwear');if(n.layer)r.push('cool, so a layer');if(!n.layer&&!n.outer)r.push(w.t>=22?'warm, so light pieces':'mild, no layer needed')}
   const cols=['top','bottom','layer','outer'].map(k=>o.ids[k]).filter(Boolean).map(id=>byId(id).color);const h=harmony(cols);
   r.push(h>=1?'neutral base with one colour':h>0?'colours that go together':'bold colour mix');
+  const ai=AIWHY[Object.values(o.ids).filter(Boolean).join()];if(ai){if(ai.zt>.7)r.push('close to what you usually wear');else if(ai.zc>.7)r.push('pieces share a style')}
   return r.join(' · ')}
 
 /* ---------- wear tracking ---------- */
@@ -360,8 +402,8 @@ function applyWear(k,ids){const prev={};
   for(const id of ids){const it=byId(id);if(!it)continue;prev[id]={wears:it.wears||0,lastWorn:it.lastWorn||null,dirty:!!it.dirty,pref:it.pref||0};
     it.wears=(it.wears||0)+1;it.lastWorn=k;it.totalWears=(it.totalWears||0)+1;it.pref=Math.min(5,(it.pref||0)+.5);
     const lim=S.limits[it.type];if(lim>0&&it.wears>=lim)it.dirty=true;putItem(it)}
-  ST.worn[k]={ids,prev,at:Date.now()};saveST()}
-function undoWear(k){const w=ST.worn[k];if(!w)return;for(const id of w.ids){const it=byId(id),p=w.prev[id];if(!it||!p)continue;Object.assign(it,p);it.totalWears=Math.max(0,(it.totalWears||1)-1);putItem(it)}delete ST.worn[k];saveST()}
+  ST.worn[k]={ids,prev,at:Date.now(),taste:ST.taste,tasteN:ST.tasteN};learnTaste(ids,.25);saveST()}
+function undoWear(k){const w=ST.worn[k];if(!w)return;if('taste' in w){ST.taste=w.taste;ST.tasteN=w.tasteN}for(const id of w.ids){const it=byId(id),p=w.prev[id];if(!it||!p)continue;Object.assign(it,p);it.totalWears=Math.max(0,(it.totalWears||1)-1);putItem(it)}delete ST.worn[k];saveST()}
 function laundryAll(){const d=items.filter(i=>i.dirty||i.wears);const snap=d.map(i=>({id:i.id,wears:i.wears,dirty:i.dirty}));d.forEach(i=>{i.dirty=false;i.wears=0;putItem(i)});return snap}
 
 /* ---------- image processing ---------- */
@@ -492,6 +534,7 @@ function vToday(){
   <section class="dhikr" lang="ar" dir="rtl"><p class="dt">${esc(dh[0])}</p><p class="dm">${esc(dh[1])} · ${esc(dh[2])}</p></section>
   <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="seg" role="group" aria-label="Day"><button aria-pressed="${dayView==='today'}" data-day="today">Today</button><button aria-pressed="${dayView==='tomorrow'}" data-day="tomorrow">Tomorrow</button></div></div>
   <section class="wx">${wxHtml}</section>
+  ${!S.ai&&!empty&&items.length>=3?`<div class="note" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Turn on smart styling: on-device AI that learns your style (free, about 90 MB once).</span><button class="btn sm dark" id="ai-invite">Turn on</button></div>`:AI.msg&&S.ai?`<p class="small muted" id="ai-today" style="margin:-6px 0 14px">${esc(AI.msg)}${AI.pct&&AI.pct<1&&!AI.model?' '+Math.round(AI.pct*100)+'%':''}</p>`:''}
   ${w?`<section class="brief"><div><h3>${dayView==='today'?'Your morning briefing':'Tomorrow\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1,p&&p.outfits.length?-p.outfits.length:undefined).join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
   <div class="stage">
     <div>
@@ -516,6 +559,7 @@ function vToday(){
     $('#e-add').onclick=()=>openItem();$('#e-sample').onclick=async()=>{await addSamples();toast('Sample closet added. You can remove it in Settings.');render()}}
   const ls=$('#listen');ls&&(ls.onclick=()=>speak(briefing(k,p),ls));
   const we=$('#wx-edit');we&&(we.onclick=()=>openWx(k,w));
+  const ain=$('#ai-invite');ain&&(ain.onclick=()=>{S.ai=true;saveS();toast('Smart styling is on. Downloading the model…');aiAnalyse();render()});
   const ow=$('#own');ow&&(ow.onclick=()=>openOwn(k,p));
   const sh=$('#shuffle');sh&&(sh.onclick=()=>{ST.plan[k]=makePlan(k,(p.shuffle||0)+1);saveST();render()});
   const ul=$('#unlock');ul&&(ul.onclick=()=>{p.locked=false;saveST();render()});
@@ -543,6 +587,7 @@ function openOwn(k,p){const sel={top:[]};const isSel=i=>i.type==='top'?sel.top.i
     const tops=sel.top.map(byId).filter(Boolean).sort((a,b)=>a.warmth-b.warmth);
     if(tops[0])ids.top=tops[0].id;if(tops[1]){if(!ids.layer)ids.layer=tops[1].id;else ids.top2=tops[1].id}
     if(p)for(const o of p.outfits)for(const id of Object.values(o.ids))if(id&&!Object.values(ids).includes(id)){const it=byId(id);if(it){it.pref=Math.max(-5,(it.pref||0)-.15);putItem(it)}}
+    if(p&&p.outfits[0])learnTaste(Object.values(p.outfits[0].ids).filter(id=>id&&!Object.values(ids).includes(id)),-.05);
     if(p){p.outfits.push({kind:'own',ids});p.sel=p.outfits.length-1}
     applyWear(k,Object.values(ids));ST.worn[k].outfit=p?p.sel:null;saveST();closeSheet();
     const nd=Object.values(ids).map(byId).filter(i=>i&&i.dirty).map(i=>i.name);toast(nd.length?'Logged. Now in the laundry: '+nd.join(', '):'Logged. Closet will learn from this.');render()};
@@ -593,7 +638,7 @@ function openItem(it){
   $('#i-save').onclick=async()=>{draft.name=$('#i-name').value.trim()||colourName(draft.color)+' '+TYPES[draft.type].label.toLowerCase();draft.waterproof=$('#i-wp').checked;
     const isNew=draft._new;delete draft._new;
     if(!isNew&&it&&it.type!==draft.type){const lim=S.limits[draft.type];draft.dirty=lim>0&&draft.wears>=lim}
-    await putItem(draft);closeSheet();toast(isNew?'Added to your closet':'Saved');render()};
+    await putItem(draft);closeSheet();toast(isNew?'Added to your closet':'Saved');render();aiAnalyse()};
   const dt=$('#i-dirty');dt&&(dt.onclick=async()=>{const x=byId(it.id);x.dirty=!x.dirty;if(!x.dirty)x.wears=0;await putItem(x);closeSheet();render()});
   const dl=$('#i-del');dl&&(dl.onclick=async()=>{const x=byId(it.id);await delItem(it.id);closeSheet();render();toast('Deleted '+x.name,async()=>{await putItem(x);render()})});
 }
@@ -644,6 +689,9 @@ function vSetup(){
   <section class="sec"><h2>Wears before dirty</h2><div class="lim">${Object.entries(TYPES).map(([k,v])=>`<label class="f">${v.label}<input type="number" min="0" max="99" inputmode="numeric" data-lim="${k}" value="${S.limits[k]}"></label>`).join('')}</div><p class="muted small">0 means it never goes in the laundry (useful for shoes).</p></section>
   <section class="sec"><h2>Reminders</h2><label class="sw2"><input type="checkbox" id="rem" ${S.remind?'checked':''}> Notify me at leave time and at the evening question</label>
     <p class="muted small">A web page can't ring like an alarm. Reminders show while the app is open or in a background tab. For a dependable wake-up, add this page to your home screen and open it when your phone alarm goes off.</p></section>
+  <section class="sec"><h2>Smart styling</h2><p class="muted small">An AI model runs on your phone to understand each photo, see which pieces share a style, and learn from what you wear. It's free, needs no account, and your photos never leave the phone. The first time it downloads about 90 MB (use Wi-Fi), then it works from the phone's cache.</p>
+    <label class="sw2"><input type="checkbox" id="ai-on" ${S.ai?'checked':''}> Use on-device AI for outfit picks</label><p class="small" id="ai-status"></p>
+    ${ST.taste?'<button class="btn sm ghost" id="ai-reset" type="button">Forget what it learned</button>':''}</section>
   <section class="sec"><h2>Open with your alarm</h2><p class="muted small">A website can't replace your phone's alarm, but your alarm can open this app as soon as you turn it off.</p>
     <p class="small"><strong>iPhone:</strong> Shortcuts app → Automation → New → Alarm → "Is Stopped" → Run Immediately → add action "Open URLs" with this page's address.</p>
     <p class="small"><strong>Android (Xiaomi and others):</strong> in the free MacroDroid app, add a macro with the trigger Date/Time → "Day/Time" set to your alarm time and work days, and the action "Open website" with this page's address. The app then opens on its own when your alarm rings.</p>
@@ -667,6 +715,8 @@ function vSetup(){
   document.querySelectorAll('[data-lim]').forEach(i=>i.onchange=()=>{const k=i.dataset.lim;S.limits[k]=Math.max(0,Math.min(99,parseInt(i.value)||0));saveS();
     items.filter(x=>x.type===k).forEach(x=>{const d=S.limits[k]>0&&(x.wears||0)>=S.limits[k];if(d!==!!x.dirty){x.dirty=d;putItem(x)}});badge()});
   $('#rem').onchange=async e=>{if(e.target.checked){try{const p=await Notification.requestPermission();if(p!=='granted'){e.target.checked=false;toast('Notifications are blocked for this page');return}}catch{e.target.checked=false;toast('Notifications are not available here');return}}S.remind=e.target.checked;saveS()};
+  $('#ai-on').onchange=e=>{S.ai=e.target.checked;saveS();ST.plan={};saveST();uiAI();if(S.ai)aiAnalyse()};uiAI();
+  const ar=$('#ai-reset');ar&&(ar.onclick=()=>{ST.taste=null;ST.tasteN=0;items.forEach(i=>{if(i.pref){i.pref=0;putItem(i)}});ST.plan={};saveST();toast('Learned taste cleared');render()});
   $('#exp').onclick=()=>{try{const blob=new Blob([JSON.stringify({app:'closet',v:1,settings:S,state:ST,items})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='closet-backup-'+dkey()+'.json';document.body.append(a);a.click();a.remove();toast('Backup saved')}catch{toast('Downloads are blocked here')}};
   $('#impb').onclick=()=>$('#imp').click();
   const rms=$('#rms');rms&&(rms.onclick=async()=>{for(const i of items.filter(i=>i.sample))await delItem(i.id);ST.plan={};saveST();render()});
@@ -694,7 +744,7 @@ function tick(){const now=new Date(),k=dkey(now),h=now.getHours();ST.notified[k]
 /* ----- boot ----- */
 addEventListener('hashchange',nav);
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'){await loadWeather();if(route==='today')render()}});
-(async()=>{await loadItems();nav();await loadWeather();if(route==='today')render();tick();setInterval(tick,60e3);setInterval(async()=>{await loadWeather();if(route==='today'&&!dlg.open)render()},30*60e3)})();
+(async()=>{await loadItems();nav();await loadWeather();if(route==='today')render();if(S.ai)setTimeout(aiAnalyse,1500);tick();setInterval(tick,60e3);setInterval(async()=>{await loadWeather();if(route==='today'&&!dlg.open)render()},30*60e3)})();
 }
 </script>
 </body>
