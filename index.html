@@ -322,6 +322,7 @@ function makePlan(k,shuffle){
   return {imp,shuffle:shuffle||0,wt:w?w.t:null,rain:w?w.rain>=50:false,outfits,sel:0}}
 const byId=id=>items.find(i=>i.id===id);
 function planValid(p,k){if(!p)return false;
+  if(ST.worn[k])return p.outfits.every(o=>Object.values(o.ids).filter(Boolean).every(id=>byId(id)));
   if(!p.locked){if(p.imp!==!!ST.important[k])return false;
   const w=dayWeather(k);if(w&&p.wt!=null&&(Math.abs(w.t-p.wt)>=4||(w.rain>=50)!==p.rain))return false;
   if(w&&p.wt==null)return false;}
@@ -454,7 +455,7 @@ function render(){badge();$('#today-date').textContent=new Date().toLocaleDateSt
 
 /* ----- Today ----- */
 const pieceHtml=(role,id,swap)=>{const it=byId(id);if(!it)return'';return `<button class="pc ${role}" data-swap="${swap?role:''}" aria-label="${esc(it.name)}${swap?', tap to swap':''}"><img src="${esc(it.img)}" alt=""><span class="nm">${esc(it.name)}</span>${swap?'<span class="sw" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9h13l-4-4M20 15H7l4 4"/></svg></span>':''}</button>`};
-const KIND={main:['Main pick','acc'],promain:['Main pick · professional','acc'],alt:['Alternative',''],pro:['More professional','pro'],casual:['More relaxed','']};
+const KIND={main:['Main pick','acc'],promain:['Main pick · professional','acc'],alt:['Alternative',''],pro:['More professional','pro'],casual:['More relaxed',''],own:['What I wore','pro']};
 const ADHKAR=[
 ["أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير، رب أسألك خير ما في هذا اليوم وخير ما بعده، وأعوذ بك من شر ما في هذا اليوم وشر ما بعده، رب أعوذ بك من الكسل وسوء الكبر، رب أعوذ بك من عذاب في النار وعذاب في القبر.","مرة واحدة","رواه مسلم"],
 ["اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور.","مرة واحدة","رواه الترمذي"],
@@ -494,12 +495,12 @@ function vToday(){
   ${w?`<section class="brief"><div><h3>${dayView==='today'?'Your morning briefing':'Tomorrow\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1,p&&p.outfits.length?-p.outfits.length:undefined).join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
   <div class="stage">
     <div>
-      ${o?`<div class="board"><div class="lab"><span class="tag ${KIND[o.kind][1]}">${KIND[o.kind][0]}</span><span class="small muted">Tap an item to swap it</span></div>
+      ${o?`<div class="board"><div class="lab"><span class="tag ${KIND[o.kind][1]}">${KIND[o.kind][0]}</span>${worn||p.locked?'':'<span class="small muted">Tap an item to swap it</span>'}</div>
       <div class="fit ${o.ids.layer?'':'nolayer'} ${o.ids.outer?'':'noouter'}">${['top','layer','outer','bottom','shoes'].map(r=>o.ids[r]?pieceHtml(r,o.ids[r],!worn&&!p.locked):'').join('')}</div>
       <p class="why">${esc(reason(o,w))}</p></div>
       ${worn?`<div class="done" style="margin-top:12px"><span>Logged as worn ${dayView==='today'?'today':'tomorrow'}. Wear counts are updated.</span><button class="btn sm" id="unwear">Undo</button></div>`
         :dayView==='tomorrow'&&p.locked?`<div class="done" style="margin-top:12px"><span>Planned for tomorrow. Tap "Wearing this" in the morning to log it.</span><button class="btn sm" id="unlock">Change</button></div>`
-        :`<div class="acts"><button class="btn pri" id="wear">${dayView==='today'?'Wearing this':'Plan this for tomorrow'}</button><button class="btn" id="shuffle">Show different options</button></div>`}`
+        :`<div class="acts"><button class="btn pri" id="wear">${dayView==='today'?'Wearing this':'Plan this for tomorrow'}</button><button class="btn" id="shuffle">Show different options</button></div>${dayView==='today'?'<button class="btn ghost" id="own" style="width:100%;margin-top:10px">I wore something else</button>':''}`}`
       :`<div class="empty"><h2>Not enough clean clothes.</h2><p class="muted">Every top or bottom is in the laundry. Mark some clean on the Laundry tab.</p><a class="btn pri" href="#laundry">Go to laundry</a></div>`}
     </div>
     <div class="alts">
@@ -515,12 +516,13 @@ function vToday(){
     $('#e-add').onclick=()=>openItem();$('#e-sample').onclick=async()=>{await addSamples();toast('Sample closet added. You can remove it in Settings.');render()}}
   const ls=$('#listen');ls&&(ls.onclick=()=>speak(briefing(k,p),ls));
   const we=$('#wx-edit');we&&(we.onclick=()=>openWx(k,w));
+  const ow=$('#own');ow&&(ow.onclick=()=>openOwn(k,p));
   const sh=$('#shuffle');sh&&(sh.onclick=()=>{ST.plan[k]=makePlan(k,(p.shuffle||0)+1);saveST();render()});
   const ul=$('#unlock');ul&&(ul.onclick=()=>{p.locked=false;saveST();render()});
   const wr=$('#wear');wr&&dayView==='tomorrow'&&(wr.onclick=()=>{p.locked=true;saveST();toast('Saved for tomorrow');render()});
   wr&&dayView==='today'&&(wr.onclick=()=>{const ids=Object.values(o.ids).filter(Boolean);applyWear(k,ids);ST.worn[k].outfit=p.sel;saveST();
     const nd=ids.map(byId).filter(i=>i&&i.dirty).map(i=>i.name);toast(nd.length?'Have a good day. Now in the laundry: '+nd.join(', '):'Have a good day. Wears logged.');render()});
-  const uw=$('#unwear');uw&&(uw.onclick=()=>{undoWear(k);render()});
+  const uw=$('#unwear');uw&&(uw.onclick=()=>{undoWear(k);if(p&&p.outfits[p.sel]&&p.outfits[p.sel].kind==='own'){p.outfits.splice(p.sel,1);p.sel=0;saveST()}render()});
   el.querySelectorAll('[data-swap]').forEach(b=>{if(!b.dataset.swap)return;b.onclick=()=>{
     const role=b.dataset.swap,cur=o.ids[role];const n=needs(w);const form=/pro/.test(o.kind)?3:1.4;
     const list=clean(role).map(it=>({it,s:itemScore(it,role,n,form,k)})).sort((a,c)=>c.s-a.s).map(x=>x.it.id);
@@ -528,6 +530,20 @@ function vToday(){
     const next=list[(list.indexOf(cur)+1)%list.length];o.ids[role]=next;
     const old=byId(cur);if(old){old.pref=Math.max(-5,(old.pref||0)-.3);putItem(old)}
     saveST();render()}});
+}
+function openOwn(k,p){const sel={};
+  const draw=()=>{const roles=Object.keys(TYPES);
+    $('#own-list').innerHTML=roles.map(t=>{const list=items.filter(i=>i.type===t);if(!list.length)return'';
+      return `<h3 style="margin:6px 0 8px">${TYPES[t].label}</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px">${list.map(i=>`<button class="card ${i.dirty?'dirty':''}" data-own="${esc(i.id)}" aria-pressed="${sel[t]===i.id}" style="padding:6px;${sel[t]===i.id?'outline:3px solid var(--acc);outline-offset:-3px':''}"><div class="im"><img src="${esc(i.img)}" alt=""></div><span class="small" style="font-weight:600;line-height:1.2">${esc(i.name)}</span></button>`).join('')}</div>`}).join('');
+    $('#own-list').querySelectorAll('[data-own]').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.own);sel[it.type]=sel[it.type]===it.id?null:it.id;draw()});
+    $('#own-save').disabled=!Object.values(sel).some(Boolean)};
+  sheet(`<div class="hd"><h2>What did you wear today?</h2><button class="x" data-close aria-label="Close">×</button></div><p class="muted small">Tap one item per type. It counts as a wear, and Closet learns from your choice.</p><div id="own-list"></div><div class="row"><button class="btn pri" id="own-save" disabled>Log what I wore</button></div>`);
+  draw();
+  $('#own-save').onclick=()=>{const ids={};for(const [t,id] of Object.entries(sel))if(id)ids[t]=id;
+    if(p)for(const o of p.outfits)for(const id of Object.values(o.ids))if(id&&!Object.values(ids).includes(id)){const it=byId(id);if(it){it.pref=Math.max(-5,(it.pref||0)-.15);putItem(it)}}
+    if(p){p.outfits.push({kind:'own',ids});p.sel=p.outfits.length-1}
+    applyWear(k,Object.values(ids));ST.worn[k].outfit=p?p.sel:null;saveST();closeSheet();
+    const nd=Object.values(ids).map(byId).filter(i=>i&&i.dirty).map(i=>i.name);toast(nd.length?'Logged. Now in the laundry: '+nd.join(', '):'Logged. Closet will learn from this.');render()};
 }
 function openWx(k,w){const m=ST.manual[k]||{t:w?w.t:15,rain:w?w.rain>=50:false};
   sheet(`<div class="hd"><h2>Weather for ${k===dkey()?'today':'tomorrow'}</h2><button class="x" data-close aria-label="Close">×</button></div>
