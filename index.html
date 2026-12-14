@@ -13,7 +13,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2f0ec);--mute:light-dark(#62605b,#a9a59e);--panel:light-dark(#efece7,#1f1e1c);--panel2:light-dark(#e2ded7,#2a2926);--line:light-dark(#d9d5ce,#34322f);--acc:#ff5a36;--accInk:#ffffff;--ok:light-dark(#1d7a4a,#5fd39a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -59,6 +59,7 @@ a.btn{color:inherit;text-decoration:none}
 .wx .d{font-size:15px;color:var(--mute)}
 .wx .d strong{color:var(--ink);font-weight:600}
 .brief{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--panel);border-radius:18px;padding:14px 16px;margin:0 0 16px}.brief p{margin-top:4px;font-size:15px}.brief .btn{min-width:96px}
+.dhikr{background:var(--ink);color:var(--bg);border-radius:18px;padding:16px 18px;margin:0 0 16px;font-family:Amiri,'Noto Naskh Arabic','Geeza Pro',serif}.dhikr .dt{font-size:21px;line-height:1.8}.dhikr .dm{font-size:14px;opacity:.7;margin-top:6px;font-family:Inter,system-ui,sans-serif}
 .seg{display:inline-flex;background:var(--panel);border-radius:12px;padding:4px;gap:4px}
 .seg button{min-height:38px;padding:0 14px;border-radius:9px;font-weight:600;font-size:15px;color:var(--mute)}
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
@@ -433,6 +434,25 @@ function render(){badge();$('#today-date').textContent=new Date().toLocaleDateSt
 /* ----- Today ----- */
 const pieceHtml=(role,id,swap)=>{const it=byId(id);if(!it)return'';return `<button class="pc ${role}" data-swap="${swap?role:''}" aria-label="${esc(it.name)}${swap?', tap to swap':''}"><img src="${esc(it.img)}" alt=""><span class="nm">${esc(it.name)}</span>${swap?'<span class="sw" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9h13l-4-4M20 15H7l4 4"/></svg></span>':''}</button>`};
 const KIND={main:['Main pick','acc'],promain:['Main pick · professional','acc'],alt:['Alternative',''],pro:['More professional','pro'],casual:['More relaxed','']};
+const ADHKAR=[
+["أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير، رب أسألك خير ما في هذا اليوم وخير ما بعده، وأعوذ بك من شر ما في هذا اليوم وشر ما بعده، رب أعوذ بك من الكسل وسوء الكبر، رب أعوذ بك من عذاب في النار وعذاب في القبر.","مرة واحدة","رواه مسلم"],
+["اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور.","مرة واحدة","رواه الترمذي"],
+["اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك، وأنا على عهدك ووعدك ما استطعت، أعوذ بك من شر ما صنعت، أبوء لك بنعمتك علي، وأبوء بذنبي، فاغفر لي فإنه لا يغفر الذنوب إلا أنت.","سيد الاستغفار، مرة واحدة","رواه البخاري"],
+["اللهم عافني في بدني، اللهم عافني في سمعي، اللهم عافني في بصري، لا إله إلا أنت.","ثلاث مرات","رواه أبو داود"],
+["حسبي الله لا إله إلا هو، عليه توكلت وهو رب العرش العظيم.","سبع مرات","رواه أبو داود"],
+["بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم.","ثلاث مرات","رواه أبو داود والترمذي"],
+["رضيت بالله ربا، وبالإسلام دينا، وبمحمد صلى الله عليه وسلم نبيا.","ثلاث مرات","رواه أبو داود والترمذي"],
+["يا حي يا قيوم برحمتك أستغيث، أصلح لي شأني كله، ولا تكلني إلى نفسي طرفة عين.","مرة واحدة","رواه الحاكم"],
+["أصبحنا على فطرة الإسلام، وعلى كلمة الإخلاص، وعلى دين نبينا محمد صلى الله عليه وسلم، وعلى ملة أبينا إبراهيم حنيفا مسلما وما كان من المشركين.","مرة واحدة","رواه أحمد"],
+["سبحان الله وبحمده، عدد خلقه، ورضا نفسه، وزنة عرشه، ومداد كلماته.","ثلاث مرات","رواه مسلم"],
+["اللهم إني أسألك علما نافعا، ورزقا طيبا، وعملا متقبلا.","مرة واحدة","رواه ابن ماجه"],
+["سبحان الله وبحمده.","مائة مرة","رواه مسلم"],
+["لا إله إلا الله وحده لا شريك له، له الملك وله الحمد، وهو على كل شيء قدير.","عشر مرات","رواه النسائي"],
+["اللهم إني أسألك العفو والعافية في الدنيا والآخرة، اللهم إني أسألك العفو والعافية في ديني ودنياي وأهلي ومالي، اللهم استر عوراتي، وآمن روعاتي، اللهم احفظني من بين يدي، ومن خلفي، وعن يميني، وعن شمالي، ومن فوقي، وأعوذ بعظمتك أن أغتال من تحتي.","مرة واحدة","رواه أبو داود وابن ماجه"],
+["اللهم عالم الغيب والشهادة، فاطر السماوات والأرض، رب كل شيء ومليكه، أشهد أن لا إله إلا أنت، أعوذ بك من شر نفسي، ومن شر الشيطان وشركه، وأن أقترف على نفسي سوءا أو أجره إلى مسلم.","مرة واحدة","رواه الترمذي وأبو داود"],
+["أستغفر الله وأتوب إليه.","مائة مرة","رواه البخاري ومسلم"],
+["الله لا إله إلا هو الحي القيوم، لا تأخذه سنة ولا نوم، له ما في السماوات وما في الأرض، من ذا الذي يشفع عنده إلا بإذنه، يعلم ما بين أيديهم وما خلفهم، ولا يحيطون بشيء من علمه إلا بما شاء، وسع كرسيه السماوات والأرض، ولا يئوده حفظهما، وهو العلي العظيم.","آية الكرسي، مرة واحدة","سورة البقرة 255"]];
+const dhikrToday=()=>{const n=Math.floor(fromKey(dkey())/864e5+0.5);return ADHKAR[((n%ADHKAR.length)+ADHKAR.length)%ADHKAR.length]};
 function vToday(){
   const now=new Date(),today=dkey(),tomorrow=dkey(addDays(now,1));
   if(dayView==null)dayView=now.getHours()>=S.eveningHour||(ST.worn[today]&&now.getHours()>=14)?'tomorrow':'today';
@@ -445,7 +465,9 @@ function vToday(){
   const showAsk=dayView==='tomorrow';
   const wxHtml=w?`<div class="t">${w.src==='live'?w.max+'°<span class="lo">/'+w.min+'°</span>':w.t+'°'}</div><div class="d"><strong>${esc(w.txt)}</strong>${w.src==='live'?`<br>${w.aM}° at ${fmtH(S.morningHour)} (feels ${w.tM}°), ${w.aE}° at ${fmtH(S.leaveHour)} (feels ${w.tE}°)${w.rain?` · rain ${w.rain}%`:''}${w.wind>=30?` · windy ${w.wind} km/h`:''}<br>${esc(S.place.name)}`:'<br>Entered by hand'} <button class="btn sm ghost" id="wx-edit" style="margin-top:6px">${w.src==='live'?'Override':'Change'}</button></div>`
     :`<div class="d" style="grid-column:1/-1">${S.place?(wxLoading?'Loading weather…':esc(wxErr||'No forecast for this day yet.')):'Set your workplace in Settings to get the forecast.'} <button class="btn sm ghost" id="wx-edit">Enter weather</button>${S.place?'':' <a class="btn sm" href="#setup">Set workplace</a>'}</div>`;
+  const dh=dhikrToday();
   el.innerHTML=`
+  <section class="dhikr" lang="ar" dir="rtl"><p class="dt">${esc(dh[0])}</p><p class="dm">${esc(dh[1])} · ${esc(dh[2])}</p></section>
   <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="seg" role="group" aria-label="Day"><button aria-pressed="${dayView==='today'}" data-day="today">Today</button><button aria-pressed="${dayView==='tomorrow'}" data-day="tomorrow">Tomorrow</button></div></div>
   <section class="wx">${wxHtml}</section>
   ${w?`<section class="brief"><div><h3>${dayView==='today'?'Your morning briefing':'Tomorrow\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1,p&&p.outfits.length?-p.outfits.length:undefined).join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
