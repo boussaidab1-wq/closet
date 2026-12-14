@@ -438,10 +438,8 @@ function vToday(){
   if(dayView==null)dayView=now.getHours()>=S.eveningHour||(ST.worn[today]&&now.getHours()>=14)?'tomorrow':'today';
   const k=dayView==='today'?today:tomorrow;
   const el=$('#view');
-  if(!items.filter(i=>i.type==='top').length||!items.filter(i=>i.type==='bottom').length){
-    el.innerHTML=`<div class="empty"><h1>Your closet is empty.</h1><p class="muted">Add at least one top and one bottom (shoes, layers and jackets help too). Each photo gets its background removed automatically.</p><div class="row"><button class="btn pri" id="e-add">Add first item</button><button class="btn" id="e-sample">Try with a sample closet</button></div></div>`;
-    $('#e-add').onclick=()=>openItem();$('#e-sample').onclick=async()=>{await addSamples();toast('Sample closet added. You can remove it in Settings.');render()};return}
-  const w=dayWeather(k);const p=getPlan(k);const worn=ST.worn[k];
+  const empty=!items.some(i=>i.type==='top')||!items.some(i=>i.type==='bottom');
+  const w=dayWeather(k);const p=empty?null:getPlan(k);const worn=ST.worn[k];
   if(p&&worn&&worn.outfit!=null)p.sel=worn.outfit;
   const o=p&&p.outfits[p.sel]||p&&p.outfits[0];
   const showAsk=dayView==='tomorrow';
@@ -450,7 +448,7 @@ function vToday(){
   el.innerHTML=`
   <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="seg" role="group" aria-label="Day"><button aria-pressed="${dayView==='today'}" data-day="today">Today</button><button aria-pressed="${dayView==='tomorrow'}" data-day="tomorrow">Tomorrow</button></div></div>
   <section class="wx">${wxHtml}</section>
-  ${p?`<section class="brief"><div><h3>${dayView==='today'?'Your morning briefing':'Tomorrow\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1,-p.outfits.length).join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
+  ${w?`<section class="brief"><div><h3>${dayView==='today'?'Your morning briefing':'Tomorrow\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1,p&&p.outfits.length?-p.outfits.length:undefined).join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
   <div class="stage">
     <div>
       ${o?`<div class="board"><div class="lab"><span class="tag ${KIND[o.kind][1]}">${KIND[o.kind][0]}</span><span class="small muted">Tap an item to swap it</span></div>
@@ -470,6 +468,8 @@ function vToday(){
   el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{dayView=b.dataset.day;render()});
   el.querySelectorAll('[data-imp]').forEach(b=>b.onclick=()=>{if(p)p.locked=false;if(b.dataset.imp==='1')ST.important[k]=true;else delete ST.important[k];saveST();render()});
   el.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{p.sel=+b.dataset.sel;saveST();render()});
+  if(empty){const st=el.querySelector('.stage');st.outerHTML=`<div class="empty"><h2>Add your clothes to get outfit picks.</h2><p class="muted">Add at least one top and one bottom (shoes, layers and jackets help too). Each photo gets its background removed automatically.</p><div class="row"><button class="btn pri" id="e-add">Add first item</button><button class="btn" id="e-sample">Try with a sample closet</button></div></div>`;
+    $('#e-add').onclick=()=>openItem();$('#e-sample').onclick=async()=>{await addSamples();toast('Sample closet added. You can remove it in Settings.');render()}}
   const ls=$('#listen');ls&&(ls.onclick=()=>speak(briefing(k,p),ls));
   const we=$('#wx-edit');we&&(we.onclick=()=>openWx(k,w));
   const sh=$('#shuffle');sh&&(sh.onclick=()=>{ST.plan[k]=makePlan(k,(p.shuffle||0)+1);saveST();render()});
