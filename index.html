@@ -53,7 +53,8 @@ a.btn{color:inherit;text-decoration:none}
 .hide{display:none!important}
 
 /* weather band */
-.wx{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:end;padding:6px 0 16px}
+.wx{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:start;padding:6px 0 16px}
+@media(max-width:560px){.wx{grid-template-columns:minmax(0,1fr);gap:8px}}
 .wx .t{font-family:Archivo,sans-serif;font-weight:800;font-size:clamp(56px,12vw,88px);line-height:.9;letter-spacing:-.04em}
 .wx .lo{font-size:.5em;color:var(--mute);letter-spacing:-.02em}
 .wx .d{font-size:15px;color:var(--mute)}
