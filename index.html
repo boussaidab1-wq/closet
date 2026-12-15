@@ -147,6 +147,8 @@ a.btn{color:inherit;text-decoration:none}
 
 /* settings */
 .sec{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:8px}
+.step{background:var(--panel);border-radius:14px;padding:12px 14px;margin:0 0 10px;display:grid;gap:8px}.step h2{display:flex;align-items:center;gap:10px;font-size:17px}.step h2 b{flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:13px}.step.ok h2 b{background:var(--ok);color:#fff}.step .opt{font-size:12px;font-weight:500;color:var(--mute)}.how{margin:0;padding-left:20px;display:grid;gap:3px}.step .btn:not(.dark){background:var(--bg)}
+.more{border-top:1px solid var(--line);padding:10px 0}.more summary{font-weight:600;cursor:pointer;min-height:32px;display:flex;align-items:center;justify-content:space-between;list-style:none}.more summary::-webkit-details-marker{display:none}.more summary::after{content:'›';font-size:20px;color:var(--mute);transition:transform .2s}.more[open] summary::after{transform:rotate(90deg)}.more[open]{display:grid;gap:8px}
 .sec:first-of-type{border-top:0}
 label.f{display:grid;gap:6px;font-weight:600;font-size:15px}
 input[type=text],input[type=number],input[type=search],select,input[type=time]{min-height:42px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;width:100%}
@@ -1025,46 +1027,37 @@ function vLaundry(){
 /* ----- Settings ----- */
 function vSetup(){
   const hours=Array.from({length:24},(_,h)=>h);const hs=(id,v)=>`<select id="${id}">${hours.map(h=>`<option value="${h}" ${h===v?'selected':''}>${fmtH(h)}</option>`).join('')}</select>`;
-  $('#view').innerHTML=`<h1 style="margin-bottom:10px">Settings</h1>
-  <section class="sec"><h2>You</h2><label class="f"><span>Your name</span><input type="text" id="s-name" maxlength="40" autocomplete="given-name" value="${esc(S.name||'')}" placeholder="Shown as Hi … and used in the briefing"></label>
-    <label class="f" style="margin-top:10px"><span>Briefing voice</span><select id="s-voice">${VOICES.map(([v,l])=>`<option value="${v}" ${(S.voice||'af_heart')===v?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
-    <p class="muted small">Natural voices run on your phone (free, about 90 MB downloaded once, the first briefing takes a little longer). The phone's own voice works offline right away.</p>
-    <div class="row"><button class="btn sm" id="v-test" type="button">Test voice</button></div></section>
-  <section class="sec"><h2>Your colours</h2><p class="muted small">Use a selfie in daylight, facing the window, no filter or make-up. Your phone works out your skin undertone and suggests colours that suit you. The photo is analysed on your phone and thrown away right after. Only the result is kept.</p>
-    ${S.pal?`<p class="small" style="margin:8px 0 6px"><span class="pal"><i style="background:${esc(S.pal.skin)}"></i>Skin tone</span> <strong>${esc(SEASONS[S.pal.season].name)}</strong></p><div>${SEASONS[S.pal.season].good.map(c=>swatch(c[1],c[0])).join('')}</div>`:''}
-    <div class="row" style="margin-top:8px"><button class="btn" id="face-b" type="button">Take a selfie</button><button class="btn" id="face-g" type="button">Choose from gallery</button><input type="file" id="face" accept="image/*" capture="user" hidden><input type="file" id="face2" accept="image/*" hidden>
-    <label class="f" style="grid-template-columns:auto auto;align-items:center;gap:6px"><span class="small">Or pick</span><select id="pal-s" style="width:auto"><option value="">None</option>${Object.entries(SEASONS).map(([k,v])=>`<option value="${k}" ${S.pal&&S.pal.season===k?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label></div>
-    <p class="small muted" id="face-msg" style="margin-top:6px"></p></section>
-  <section class="sec"><h2>Workplace</h2><p class="muted small">The forecast comes from Open-Meteo (free, no account) for this place. Search covers towns and areas, such as Sala Al Jadida or Technopolis Rabat.</p>
-    <p>${S.place?`<strong>${esc(S.place.name)}</strong>`:'<span class="muted">Not set</span>'}</p>
-    <form id="geo" class="row"><input type="search" id="g-q" placeholder="Search a city or town" style="flex:1 1 220px"><button class="btn dark">Search</button></form><div class="row"><button class="btn ghost" id="g-here" type="button">Use my current location</button><span class="muted small">Tap this while you're at work for the exact spot.</span></div><div class="res" id="g-res"></div></section>
-  <section class="sec"><h2>Your day</h2><div class="lim">
-    <label class="f">Leave for work${hs('h-m',S.morningHour)}</label><label class="f">Head home${hs('h-l',S.leaveHour)}</label><label class="f">Evening question${hs('h-e',S.eveningHour)}</label></div>
-    <p class="muted small">Layers and jackets are picked for the colder of the two commute times. After the evening time, the app shows tomorrow and asks if it's important.</p></section>
-  <section class="sec"><h2>Wears before dirty</h2><div class="lim">${Object.entries(TYPES).map(([k,v])=>`<label class="f">${v.label}<input type="number" min="0" max="99" inputmode="numeric" data-lim="${k}" value="${S.limits[k]}"></label>`).join('')}</div><p class="muted small">0 means it never goes in the laundry (useful for shoes).</p></section>
-  <section class="sec"><h2>Reminders</h2><label class="sw2"><input type="checkbox" id="rem" ${S.remind?'checked':''}> Notify me at leave time and at the evening question</label>
-    <p class="muted small">A web page can't ring like an alarm. Reminders show while the app is open or in a background tab. For a dependable wake-up, add this page to your home screen and open it when your phone alarm goes off.</p></section>
-  <section class="sec"><h2>Photo cut-outs</h2><p class="muted small">Redo the background removal on every item with the latest cut-out (cleaner edges, only the main item kept). Items added before originals were saved are skipped; use Replace photo on those.</p>
-    <div class="row"><button class="btn" id="reproc" type="button">Redo all cut-outs</button><span class="small muted" id="reproc-msg">${items.filter(i=>i.orig&&!i.keepBg).length} item(s) can be redone.</span></div>
-    <label class="sw2" style="margin-top:12px"><input type="checkbox" id="enh-on" ${S.enhance!==false?'checked':''}> Enhance photos: brighter, truer colours, a little sharper</label>
-    <div class="row" style="margin-top:8px"><button class="btn" id="enh-all" type="button">Enhance photos and read colours</button><span class="small muted" id="enh-msg">${items.filter(i=>(!i.enh||!i.colors)&&!i.sample).length} item(s) to update.</span></div></section>
-  <section class="sec"><h2>Item types</h2><p class="muted small">Let the AI look at every photo and suggest the right type (for example sweaters as Layer). Sweaters saved as Layer can still be suggested on their own as a top on mild days.</p>
-    <div class="row"><button class="btn" id="recls" type="button">Check all item types</button><span class="small muted" id="recls-msg"></span></div></section>
-  <section class="sec"><h2>Smart styling</h2><p class="muted small">An AI model runs on your phone to understand each photo, see which pieces share a style, and learn from what you wear. It's free, needs no account, and your photos never leave the phone. The first time it downloads about 90 MB (use Wi-Fi), then it works from the phone's cache.</p>
-    <label class="sw2"><input type="checkbox" id="ai-on" ${S.ai?'checked':''}> Use on-device AI for outfit picks</label><p class="small" id="ai-status"></p>
-    ${ST.taste?'<button class="btn sm ghost" id="ai-reset" type="button">Forget what it learned</button>':''}</section>
-  <section class="sec"><h2>Open with your alarm</h2><p class="muted small">A website can't replace your phone's alarm, but your alarm can open this app as soon as you turn it off.</p>
-    <p class="small"><strong>iPhone:</strong> Shortcuts app → Automation → New → Alarm → "Is Stopped" → Run Immediately → add action "Open URLs" with this page's address.</p>
-    <p class="small"><strong>Android (Xiaomi and others):</strong> in the free MacroDroid app, add a macro with the trigger Date/Time → "Day/Time" set to your alarm time and work days, and the action "Open website" with this page's address. The app then opens on its own when your alarm rings.</p>
-    <p class="small muted">Then tap Listen to hear the weather briefing.</p></section>
-  <section class="sec"><h2>Backup</h2><p class="muted small">Your closet is stored only in this browser. "Back up now" opens your phone's share menu: pick Google Drive to keep a copy there (or it saves to Downloads). Restore it on any device. You'll get a reminder if it's been more than a week.</p>
-    <div class="row"><button class="btn" id="exp">Back up now</button><button class="btn" id="impb">Restore from backup</button></div>
-    <h3 style="margin:14px 0 4px">Automatic weekly backup to Google Drive</h3>
-    <p class="muted small">Free. Once a week, your first tap in the app saves "Closet backup.json" to your Google Drive, replacing last week's copy. The app can only see files it created. It needs a free Google sign-in key for this site (a "client ID", set up once in Google Cloud).</p>
-    <label class="f" style="margin-top:6px"><span>Google client ID</span><input type="text" id="g-client" value="${esc(S.gClient||'')}" placeholder="....apps.googleusercontent.com" autocomplete="off"></label>
-    <div class="row" style="margin-top:8px"><button class="btn dark" id="g-on" type="button">${S.gOn?'Back up to Drive now':'Connect Google Drive'}</button>${S.gOn?'<button class="btn ghost" id="g-off" type="button">Turn off</button>':''}</div>
-    <p class="small ${S.gErr?'':'muted'}" id="g-msg" style="margin-top:6px">${S.gErr?esc(S.gErr):S.gOn?'On. Last backup: '+(S.lastBackup?esc(new Date(S.lastBackup).toLocaleString()):'never')+'.':''}</p></section>
-  <section class="sec"><h2>Data</h2><div class="row">${items.some(i=>i.sample)?'<button class="btn" id="rms">Remove sample items</button>':'<button class="btn" id="ads">Add sample items</button>'}<button class="btn ghost" id="wipe">Delete everything</button></div></section>`;
+  const step=(n,done,title,body,opt)=>`<section class="step ${done?'ok':''}"><h2><b>${done?'✓':n}</b>${title}${opt?' <span class="opt">optional</span>':''}</h2>${body}</section>`;
+  const st=[!!(S.name||'').trim(),!!S.place,S.hoursSet||S.morningHour!==8||S.leaveHour!==17,!!S.alarmDone,!!S.pal,!!S.gOn];const nd=st.filter(Boolean).length;
+  $('#view').innerHTML=`<h1 style="margin-bottom:2px">Settings</h1><p class="muted small" style="margin-bottom:12px">${nd} of 6 steps done</p>
+  ${step(1,st[0],'Your name',`<input type="text" id="s-name" maxlength="40" autocomplete="given-name" value="${esc(S.name||'')}" placeholder="First name" aria-label="Your name">`)}
+  ${step(2,st[1],'Your workplace',`${S.place?`<p class="small"><strong>${esc(S.place.name)}</strong></p>`:''}
+    <form id="geo" class="row"><input type="search" id="g-q" placeholder="Town or area, e.g. Sala Al Jadida" style="flex:1 1 200px"><button class="btn dark">Search</button></form><div class="res" id="g-res"></div>
+    <button class="btn ghost" id="g-here" type="button">Use my location (tap at work)</button>`)}
+  ${step(3,st[2],'Your work hours',`<div class="lim"><label class="f">Leave for work${hs('h-m',S.morningHour)}</label><label class="f">Head home${hs('h-l',S.leaveHour)}</label><label class="f">Plan tomorrow at${hs('h-e',S.eveningHour)}</label></div>`)}
+  ${step(4,st[3],'Open with your alarm',`<ol class="small how"><li>Install the free <strong>MacroDroid</strong> app.</li><li>New macro. Trigger: <strong>Date/Time → Day/Time</strong>, your alarm time and work days.</li><li>Action: <strong>Open website</strong>, paste this app's address.</li></ol>
+    <div class="row"><button class="btn sm" id="cp-url" type="button">Copy app address</button><label class="sw2 small"><input type="checkbox" id="alarm-done" ${S.alarmDone?'checked':''}> Done</label></div>`)}
+  ${step(5,st[4],'Your colours',`${S.pal?`<p class="small"><strong>${esc(SEASONS[S.pal.season].name)}</strong></p><div>${SEASONS[S.pal.season].good.map(c=>swatch(c[1],c[0])).join('')}</div>`:'<p class="small muted">A face photo in daylight. It is checked on your phone and not kept.</p>'}
+    <div class="row"><button class="btn" id="face-b" type="button">Take a selfie</button><button class="btn" id="face-g" type="button">From gallery</button><input type="file" id="face" accept="image/*" capture="user" hidden><input type="file" id="face2" accept="image/*" hidden></div>
+    <p class="small muted" id="face-msg"></p>`,1)}
+  ${step(6,st[5],'Weekly backup to Google Drive',`${S.gOn?'':`<ol class="small how"><li>Create a free Google <strong>client ID</strong> for this site (ask Claude to do it for you).</li><li>Paste it below and tap Connect.</li></ol>`}
+    <input type="text" id="g-client" value="${esc(S.gClient||'')}" placeholder="Client ID (….apps.googleusercontent.com)" autocomplete="off" aria-label="Google client ID">
+    <div class="row"><button class="btn dark" id="g-on" type="button">${S.gOn?'Back up now':'Connect'}</button>${S.gOn?'<button class="btn ghost" id="g-off" type="button">Turn off</button>':''}</div>
+    <p class="small ${S.gErr?'':'muted'}" id="g-msg">${S.gErr?esc(S.gErr):S.gOn?'Last backup: '+(S.lastBackup?esc(new Date(S.lastBackup).toLocaleDateString()):'never'):''}</p>`,1)}
+  <h2 style="margin:22px 0 4px">More</h2>
+  <details class="more"><summary>Voice</summary><select id="s-voice" aria-label="Briefing voice">${VOICES.map(([v,l])=>`<option value="${v}" ${(S.voice||'af_heart')===v?'selected':''}>${esc(l)}</option>`).join('')}</select><div class="row"><button class="btn sm" id="v-test" type="button">Test voice</button></div><p class="muted small">Natural voices download once (about 90 MB).</p></details>
+  <details class="more"><summary>Colour palette by hand</summary><select id="pal-s" aria-label="Colour palette"><option value="">None</option>${Object.entries(SEASONS).map(([k,v])=>`<option value="${k}" ${S.pal&&S.pal.season===k?'selected':''}>${esc(v.name)}</option>`).join('')}</select></details>
+  <details class="more"><summary>Smart styling</summary><label class="sw2"><input type="checkbox" id="ai-on" ${S.ai?'checked':''}> Learn my style on this phone (about 90 MB once)</label><p class="small" id="ai-status"></p>${ST.taste?'<button class="btn sm ghost" id="ai-reset" type="button">Forget what it learned</button>':''}</details>
+  <details class="more"><summary>Photos</summary><label class="sw2"><input type="checkbox" id="enh-on" ${S.enhance!==false?'checked':''}> Enhance new photos</label>
+    <div class="row"><button class="btn sm" id="enh-all" type="button">Enhance photos and read colours</button><span class="small muted" id="enh-msg">${items.filter(i=>(!i.enh||!i.colors)&&!i.sample).length} to update</span></div>
+    <div class="row"><button class="btn sm" id="reproc" type="button">Redo all cut-outs</button><span class="small muted" id="reproc-msg">${items.filter(i=>i.orig&&!i.keepBg).length} can be redone</span></div>
+    <div class="row"><button class="btn sm" id="recls" type="button">Check all item types</button><span class="small muted" id="recls-msg"></span></div></details>
+  <details class="more"><summary>Wears before laundry</summary><div class="lim">${Object.entries(TYPES).map(([k,v])=>`<label class="f">${v.label}<input type="number" min="0" max="99" inputmode="numeric" data-lim="${k}" value="${S.limits[k]}"></label>`).join('')}</div><p class="muted small">0 = never.</p></details>
+  <details class="more"><summary>Notifications</summary><label class="sw2"><input type="checkbox" id="rem" ${S.remind?'checked':''}> Notify me at leave time and in the evening</label></details>
+  <details class="more"><summary>Backup file and data</summary><div class="row"><button class="btn sm" id="exp">Save a backup file</button><button class="btn sm" id="impb">Restore from backup</button></div>
+    <div class="row">${items.some(i=>i.sample)?'<button class="btn sm" id="rms">Remove sample items</button>':'<button class="btn sm" id="ads">Add sample items</button>'}<button class="btn sm ghost" id="wipe">Delete everything</button></div></details>`;
+  $('#cp-url').onclick=async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);toast('Copied: '+u)}catch{toast(u)}};
+  $('#alarm-done').onchange=e=>{S.alarmDone=e.target.checked;saveS();render()};
   const setPlace=async(name,lat,lon)=>{S.place={name,lat:+(+lat).toFixed(3),lon:+(+lon).toFixed(3)};saveS();clearPlans();saveST();toast('Workplace set: '+name);render();await loadWeather(true);render()};
   $('#geo').onsubmit=async e=>{e.preventDefault();const q=$('#g-q').value.trim();if(!q)return;const r=$('#g-res');r.innerHTML='<p class="muted small">Searching…</p>';
     const res=[];
@@ -1077,7 +1070,7 @@ function vSetup(){
     navigator.geolocation.getCurrentPosition(async pos=>{const {latitude:la,longitude:lo}=pos.coords;let name='My workplace';
       try{const j=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=en&lat='+la+'&lon='+lo).then(x=>x.json());const a=j.address||{};name=[a.suburb||a.neighbourhood||a.town||a.city_district,a.city||a.town||a.village].filter(Boolean).filter((v,i,arr)=>arr.indexOf(v)===i).join(', ')||name}catch{}
       setPlace(name,la,lo)},()=>toast('Location permission was refused'),{enableHighAccuracy:false,timeout:15000})};
-  [['h-m','morningHour'],['h-l','leaveHour'],['h-e','eveningHour']].forEach(([id,k])=>$('#'+id).onchange=e=>{S[k]=+e.target.value;saveS();clearPlans();saveST()});
+  [['h-m','morningHour'],['h-l','leaveHour'],['h-e','eveningHour']].forEach(([id,k])=>$('#'+id).onchange=e=>{S[k]=+e.target.value;const fresh=!S.hoursSet;S.hoursSet=true;saveS();if(fresh)setTimeout(render);clearPlans();saveST()});
   document.querySelectorAll('[data-lim]').forEach(i=>i.onchange=()=>{const k=i.dataset.lim;S.limits[k]=Math.max(0,Math.min(99,parseInt(i.value)||0));saveS();
     items.filter(x=>x.type===k).forEach(x=>{const d=S.limits[k]>0&&(x.wears||0)>=S.limits[k];if(d!==!!x.dirty){x.dirty=d;putItem(x)}});badge()});
   $('#rem').onchange=async e=>{if(e.target.checked){try{const p=await Notification.requestPermission();if(p!=='granted'){e.target.checked=false;toast('Notifications are blocked for this page');return}}catch{e.target.checked=false;toast('Notifications are not available here');return}}S.remind=e.target.checked;saveS()};
