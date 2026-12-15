@@ -483,14 +483,28 @@ function briefing(k,p){/* weather only, written to be spoken */const w=dayWeathe
 let speaking=false,TTS=null,ttsLoading=null,ttsAudio=null,ttsStop=null;
 const KOKORO='https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js';
 const VOICES=[['af_heart','Natural, woman (US)'],['af_bella','Natural, woman 2 (US)'],['bf_emma','Natural, woman (UK)'],['am_michael','Natural, man (US)'],['system',"Phone's own voice"]];
-function ttsLoad(onp){if(TTS)return Promise.resolve(TTS);if(ttsLoading)return ttsLoading;
-  ttsLoading=(async()=>{const {KokoroTTS}=await import(KOKORO);const files={};
-    TTS=await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm',progress_callback:e=>{if(e.status==='progress'&&e.total){files[e.file]=[e.loaded,e.total];const v=Object.values(files),l=v.reduce((a,x)=>a+x[0],0),t=v.reduce((a,x)=>a+x[1],0);onp&&onp(l/t)}}});return TTS})();
+/* the voice model runs in a background worker so the page never freezes while it talks */
+let ttsW=null,ttsOnP=null;const ttsJobs=new Map();let ttsJobN=0;
+function ttsWorker(){if(ttsW)return ttsW;
+  const src=`import {KokoroTTS} from '${KOKORO}';let tts=null;
+self.onmessage=async e=>{const {id,cmd,text,voice}=e.data;try{
+  if(cmd==='load'){if(!tts){const files={};tts=await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm',progress_callback:p=>{if(p.status==='progress'&&p.total){files[p.file]=[p.loaded,p.total];const v=Object.values(files);self.postMessage({id,progress:v.reduce((a,x)=>a+x[0],0)/v.reduce((a,x)=>a+x[1],0)})}}})}self.postMessage({id,ok:true})}
+  else{const a=await tts.generate(text,{voice,speed:1});const w=a.toWav();const buf=w instanceof ArrayBuffer?w:w.buffer;self.postMessage({id,ok:true,wav:buf},[buf])}}
+  catch(err){self.postMessage({id,error:String(err&&err.message||err)})}};`;
+  ttsW=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})),{type:'module'});
+  ttsW.onmessage=e=>{const m=e.data,j=ttsJobs.get(m.id);if(!j)return;if(m.progress!=null){ttsOnP&&ttsOnP(m.progress);return}ttsJobs.delete(m.id);m.error?j.rej(new Error(m.error)):j.res(m)};
+  ttsW.onerror=e=>{console.warn('voice worker error',e.message);for(const j of ttsJobs.values())j.rej(new Error('worker'));ttsJobs.clear();ttsW=null;TTS=null;ttsLoading=null};
+  return ttsW}
+const ttsCall=msg=>new Promise((res,rej)=>{const id=++ttsJobN;ttsJobs.set(id,{res,rej});ttsWorker().postMessage({...msg,id})});
+function ttsLoad(onp){if(onp)ttsOnP=onp;if(TTS)return Promise.resolve(TTS);if(ttsLoading)return ttsLoading;
+  ttsLoading=(async()=>{await ttsCall({cmd:'load'});
+    TTS={generate:(text,{voice})=>ttsCall({cmd:'gen',text,voice}).then(m=>({toBlob:()=>new Blob([m.wav],{type:'audio/wav'})}))};return TTS})();
   ttsLoading.catch(()=>{ttsLoading=null});return ttsLoading}
 function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Read-aloud is not available in this browser');done();return}
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
+const APPV='2026-12-15 voice-3';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -1068,7 +1082,8 @@ function vSetup(){
   <details class="more"><summary>Wears before laundry</summary><div class="lim">${Object.entries(TYPES).map(([k,v])=>`<label class="f">${v.label}<input type="number" min="0" max="99" inputmode="numeric" data-lim="${k}" value="${S.limits[k]}"></label>`).join('')}</div><p class="muted small">0 = never.</p></details>
   <details class="more"><summary>Notifications</summary><label class="sw2"><input type="checkbox" id="rem" ${S.remind?'checked':''}> Notify me at leave time and in the evening</label></details>
   <details class="more"><summary>Backup file and data</summary><div class="row"><button class="btn sm" id="exp">Save a backup file</button><button class="btn sm" id="impb">Restore from backup</button></div>
-    <div class="row">${items.some(i=>i.sample)?'<button class="btn sm" id="rms">Remove sample items</button>':'<button class="btn sm" id="ads">Add sample items</button>'}<button class="btn sm ghost" id="wipe">Delete everything</button></div></details>`;
+    <div class="row">${items.some(i=>i.sample)?'<button class="btn sm" id="rms">Remove sample items</button>':'<button class="btn sm" id="ads">Add sample items</button>'}<button class="btn sm ghost" id="wipe">Delete everything</button></div></details>
+  <p class="muted small" style="margin-top:14px">App version ${APPV}</p>`;
   $('#cp-url').onclick=async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);toast('Copied: '+u)}catch{toast(u)}};
   $('#alarm-done').onchange=e=>{S.alarmDone=e.target.checked;saveS();render()};
   const setPlace=async(name,lat,lon)=>{S.place={name,lat:+(+lat).toFixed(3),lon:+(+lon).toFixed(3)};saveS();clearPlans();saveST();toast('Workplace set: '+name);render();await loadWeather(true);render()};
