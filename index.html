@@ -1030,9 +1030,9 @@ function vSetup(){
     <label class="f" style="margin-top:10px"><span>Briefing voice</span><select id="s-voice">${VOICES.map(([v,l])=>`<option value="${v}" ${(S.voice||'af_heart')===v?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
     <p class="muted small">Natural voices run on your phone (free, about 90 MB downloaded once, the first briefing takes a little longer). The phone's own voice works offline right away.</p>
     <div class="row"><button class="btn sm" id="v-test" type="button">Test voice</button></div></section>
-  <section class="sec"><h2>Your colours</h2><p class="muted small">Take a selfie in daylight, facing the window, no filter or make-up. Your phone works out your skin undertone and suggests colours that suit you. The photo is analysed on your phone and thrown away right after. Only the result is kept.</p>
+  <section class="sec"><h2>Your colours</h2><p class="muted small">Use a selfie in daylight, facing the window, no filter or make-up. Your phone works out your skin undertone and suggests colours that suit you. The photo is analysed on your phone and thrown away right after. Only the result is kept.</p>
     ${S.pal?`<p class="small" style="margin:8px 0 6px"><span class="pal"><i style="background:${esc(S.pal.skin)}"></i>Skin tone</span> <strong>${esc(SEASONS[S.pal.season].name)}</strong></p><div>${SEASONS[S.pal.season].good.map(c=>swatch(c[1],c[0])).join('')}</div>`:''}
-    <div class="row" style="margin-top:8px"><button class="btn" id="face-b" type="button">${S.pal?'Redo with a new photo':'Add face photo'}</button><input type="file" id="face" accept="image/*" capture="user" hidden>
+    <div class="row" style="margin-top:8px"><button class="btn" id="face-b" type="button">Take a selfie</button><button class="btn" id="face-g" type="button">Choose from gallery</button><input type="file" id="face" accept="image/*" capture="user" hidden><input type="file" id="face2" accept="image/*" hidden>
     <label class="f" style="grid-template-columns:auto auto;align-items:center;gap:6px"><span class="small">Or pick</span><select id="pal-s" style="width:auto"><option value="">None</option>${Object.entries(SEASONS).map(([k,v])=>`<option value="${k}" ${S.pal&&S.pal.season===k?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label></div>
     <p class="small muted" id="face-msg" style="margin-top:6px"></p></section>
   <section class="sec"><h2>Workplace</h2><p class="muted small">The forecast comes from Open-Meteo (free, no account) for this place. Search covers towns and areas, such as Sala Al Jadida or Technopolis Rabat.</p>
@@ -1084,8 +1084,8 @@ function vSetup(){
   $('#s-name').onchange=e=>{S.name=e.target.value.trim();saveS();render()};
   $('#s-voice').onchange=e=>{S.voice=e.target.value;saveS()};
   $('#v-test').onclick=e=>speak([`Good morning${S.name?', '+S.name:''}. This is how your weather briefing will sound.`],e.target);
-  $('#face-b').onclick=()=>$('#face').click();
-  $('#face').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const m=$('#face-msg');m.textContent='Looking at your skin tone…';
+  $('#face-b').onclick=()=>$('#face').click();$('#face-g').onclick=()=>$('#face2').click();
+  $('#face').onchange=$('#face2').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const m=$('#face-msg');m.textContent='Looking at your skin tone…';
     try{S.pal=await analyseFace(f);saveS();clearPlans();saveST();render();toast('Your colours: '+SEASONS[S.pal.season].name)}
     catch(err){console.warn(err);m.textContent='Could not find enough skin in that photo. Try a closer selfie in daylight, face in the middle.'}};
   $('#pal-s').onchange=e=>{const v=e.target.value;S.pal=v?Object.assign({},S.pal||{},{season:v,manual:true}):null;saveS();clearPlans();saveST();render()};
