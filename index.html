@@ -460,24 +460,47 @@ function restoreWorn(p,k){/* make sure a logged outfit is always shown, even if 
 function getPlan(k){let p=ST.plan[k];if(!planValid(p,k)){p=makePlan(k,p?p.shuffle:0);ST.plan[k]=p;
   for(const d of Object.keys(ST.plan))if(daysBetween(d,dkey())>3)delete ST.plan[d];saveST()}return p}
 const listNames=o=>{const ids=o.ids;const n=['top','bottom','layer','outer','shoes'].map(k=>ids[k]&&byId(ids[k])).filter(Boolean).map(i=>i.name.toLowerCase());return n.length>1?n.slice(0,-1).join(', ')+' and '+n[n.length-1]:n[0]||''};
-function briefing(k,p){const w=dayWeather(k),isT=k===dkey(),n=needs(w);const s=[];
-  const h=new Date().getHours();s.push(isT?(h<12?'Good morning.':h<18?'Good afternoon.':'Good evening.'):'Here is tomorrow.');
-  if(w){const place=S.place&&w.src==='live'?' in '+S.place.name.split(',')[0]:'';
-    if(w.src==='live')s.push(`${isT?'Today':'Tomorrow'}${place}: ${w.txt.toLowerCase()||'mixed weather'}, between ${w.min} and ${w.max} degrees. About ${w.aM} degrees when you leave at ${fmtH(S.morningHour)}, feeling like ${w.tM}, and ${w.aE} degrees at ${fmtH(S.leaveHour)}.`);
-    else s.push(`${isT?'Today':'Tomorrow'}: about ${w.t} degrees${w.rain>=50?' with rain':''}.`);
-    if(w.rain>=50)s.push(`Rain is likely, ${w.rain} percent, so take a waterproof jacket.`);else if(w.rain>=25)s.push(`Small chance of rain, ${w.rain} percent.`);
-    if(w.wind>=30)s.push('It will be windy.');
-    s.push(n.outer?'It is cold enough for a jacket.':n.layer?'Bring a layer for the cool part of the day.':w.t>=24?'It is warm, so dress light.':'No extra layer needed.');}
-  else s.push('No forecast yet.');
-  if(ST.important[k])s.push(`You marked ${isT?'today':'tomorrow'} as important, so the main pick is the professional one.`);
-  if(p&&p.outfits.length){const lab={main:'Main pick',promain:'Main pick',alt:'Option two',pro:'More professional',casual:'More relaxed'};
-    p.outfits.forEach((o,i)=>s.push(`${i===0?'Main pick':i===1?'Option two':'Option three'}${o.kind==='pro'?', more professional':o.kind==='casual'?', more relaxed':''}: ${listNames(o)}.`))}
+function feel(t){return t<3?'freezing':t<10?'cold':t<15?'chilly':t<20?'mild':t<25?'pleasant':t<30?'warm':'hot'}
+function briefing(k,p){/* weather only, written to be spoken */const w=dayWeather(k),isT=k===dkey(),s=[];const nm=(S.name||'').trim();
+  const h=new Date().getHours();s.push(isT?(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(nm?', '+nm:'')+'.':(nm?nm+', here':'Here')+' is tomorrow.');
+  if(w){const place=S.place&&w.src==='live'?' in '+S.place.name.split(',')[0]:'';const day=isT?'today':'tomorrow';
+    if(w.src==='live'){const sky=(w.txt||'mixed weather').toLowerCase();
+      s.push(`Here's the weather${place} ${day}. It's ${sky}, with a high of ${w.max} and a low of ${w.min} degrees.`);
+      const fm=w.tM,fe=w.tE;
+      s.push(`At ${fmtH(S.morningHour)} it will be about ${w.aM} degrees${Math.abs(fm-w.aM)>=2?`, but it will feel more like ${fm}`:''}, so a ${feel(fm)} start.`);
+      s.push(`By ${fmtH(S.leaveHour)} it should be around ${w.aE}${Math.abs(fe-w.aE)>=2?`, feeling like ${fe}`:''}, which is ${feel(fe)}.`)}
+    else s.push(`${isT?'Today':'Tomorrow'} should be about ${w.t} degrees, which feels ${feel(w.t)}.`);
+    if(w.rain>=50)s.push(`Rain is likely, with a ${w.rain} percent chance.`);else if(w.rain>=25)s.push(`There's a small chance of rain, around ${w.rain} percent.`);else if(w.src==='live')s.push('It should stay dry.');
+    if(w.wind>=30)s.push(`It will be windy, with wind up to ${w.wind} kilometres an hour.`);
+    if(isT&&h<12)s.push('Have a good day.')}
+  else s.push('There is no forecast yet.');
   return s}
-let speaking=false;
-function speak(lines,btn){try{const ss=window.speechSynthesis;if(!ss){toast('Read-aloud is not available in this browser');return}
-  if(speaking){ss.cancel();speaking=false;btn&&(btn.textContent='Listen');return}
-  ss.cancel();const u=new SpeechSynthesisUtterance(lines.join(' '));const v=ss.getVoices().find(v=>/^en/i.test(v.lang)&&/natural|google|samantha|daniel|premium|enhanced/i.test(v.name))||ss.getVoices().find(v=>/^en/i.test(v.lang));if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=1;
-  u.onend=u.onerror=()=>{speaking=false;btn&&(btn.textContent='Listen')};speaking=true;btn&&(btn.textContent='Stop');ss.speak(u)}catch{toast('Read-aloud is not available in this browser')}}
+let speaking=false,TTS=null,ttsLoading=null,ttsAudio=null,ttsStop=null;
+const KOKORO='https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js';
+const VOICES=[['af_heart','Natural, woman (US)'],['af_bella','Natural, woman 2 (US)'],['bf_emma','Natural, woman (UK)'],['am_michael','Natural, man (US)'],['system',"Phone's own voice"]];
+function ttsLoad(onp){if(TTS)return Promise.resolve(TTS);if(ttsLoading)return ttsLoading;
+  ttsLoading=(async()=>{const {KokoroTTS}=await import(KOKORO);const files={};
+    TTS=await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm',progress_callback:e=>{if(e.status==='progress'&&e.total){files[e.file]=[e.loaded,e.total];const v=Object.values(files),l=v.reduce((a,x)=>a+x[0],0),t=v.reduce((a,x)=>a+x[1],0);onp&&onp(l/t)}}});return TTS})();
+  ttsLoading.catch(()=>{ttsLoading=null});return ttsLoading}
+function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Read-aloud is not available in this browser');done();return}
+  const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
+  ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
+  ttsStop=()=>ss.cancel()}
+async function speak(lines,btn){const label=t=>btn&&(btn.textContent=t);
+  const done=()=>{speaking=false;ttsStop=null;label('Listen')};
+  if(speaking){speaking=false;ttsStop&&ttsStop();if(ttsAudio){ttsAudio.pause();ttsAudio=null}done();return}
+  speaking=true;label('Stop');const voice=S.voice||'af_heart';
+  if(voice==='system'){sysSpeak(lines,done);return}
+  try{if(!TTS)label('Voice 0%');const tts=await ttsLoad(f=>{if(speaking)label('Voice '+Math.round(f*100)+'%')});if(!speaking)return;label('…');
+    /* make each sentence while the one before plays, so speech starts quickly */
+    let q=Promise.resolve(),i=0;const gen=l=>tts.generate(l,{voice,speed:1}).then(a=>URL.createObjectURL(a.toBlob()));
+    let nextP=gen(lines[0]);
+    for(i=0;i<lines.length;i++){const url=await nextP;if(!speaking){URL.revokeObjectURL(url);return}
+      if(i+1<lines.length)nextP=gen(lines[i+1]);label('Stop');
+      await new Promise(res=>{const au=new Audio(url);ttsAudio=au;au.onended=au.onerror=()=>{URL.revokeObjectURL(url);res()};au.play().catch(res);ttsStop=()=>{au.pause();res()}});
+      if(!speaking)return}
+    done()}
+  catch(err){console.warn('Natural voice unavailable, using phone voice',err);if(!speaking)return;toast('The natural voice could not load, so the phone voice is used.');sysSpeak(lines,done)}}
 function reason(o,w){const n=needs(w);const r=[];
   if(w){if(n.outer&&n.rain)r.push('rain likely, so a jacket');else if(n.outer)r.push('cold, so outerwear');if(n.layer)r.push('cool, so a layer');if(!n.layer&&!n.outer)r.push(w.t>=22?'warm, so light pieces':'mild, no layer needed')}
   const h=harmonyItems(['top','bottom','layer','outer'].map(k=>o.ids[k]).filter(Boolean).map(byId).filter(Boolean));
@@ -634,7 +657,7 @@ function nav(){const v=(location.hash||'#today').slice(1);route=['today','closet
   document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===route)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   render()}
 function badge(){const n=items.filter(i=>i.dirty).length;const b=$('#dirty-n');b.textContent=n;b.classList.toggle('hide',!n)}
-function render(){badge();$('#today-date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});$('#hdr-act').innerHTML='';
+function render(){badge();$('#today-date').textContent=((S.name||'').trim()?'Hi '+S.name.trim()+' · ':'')+new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});$('#hdr-act').innerHTML='';
   ({today:vToday,closet:vCloset,laundry:vLaundry,history:vHistory,setup:vSetup})[route]();window.scrollTo&&route!=='today'&&0}
 
 /* ----- Today ----- */
@@ -680,7 +703,7 @@ function vToday(){
   ${lowClean().length?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><strong>Laundry soon:</strong> ${esc(lowClean().join(', '))}.</span><a class="btn sm" href="#laundry">Laundry</a></div>`:''}
   ${backupDue()?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Back up your closet. Last backup: ${S.lastBackup?esc(new Date(S.lastBackup).toLocaleDateString()):'never'}.</span><button class="btn sm dark" id="bk-now">Back up now</button></div>`:''}
   ${!S.ai&&!empty&&items.length>=3?`<div class="note" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Turn on smart styling: on-device AI that learns your style (free, about 90 MB once).</span><button class="btn sm dark" id="ai-invite">Turn on</button></div>`:AI.msg&&S.ai?`<p class="small muted" id="ai-today" style="margin:-6px 0 14px">${esc(AI.msg)}${AI.pct&&AI.pct<1&&!AI.model?' '+Math.round(AI.pct*100)+'%':''}</p>`:''}
-  ${w?`<section class="brief"><div><h3>${dayView==='today'?'Your morning briefing':'Tomorrow\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1,p&&p.outfits.length?-p.outfits.length:undefined).join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
+  ${w?`<section class="brief"><div><h3>${dayView==='today'?'Your morning briefing':'Tomorrow\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1).filter(x=>x!=='Have a good day.').join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
   <div class="stage">
     <div>
       ${o?`<div class="board"><div class="lab"><span class="tag ${KIND[o.kind][1]}">${KIND[o.kind][0]}</span>${worn||p.locked?'':'<span class="small muted">Tap an item to swap it</span>'}</div>
@@ -706,7 +729,7 @@ function vToday(){
   el.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{p.sel=+b.dataset.sel;saveST();render()});
   if(empty){const st=el.querySelector('.stage');st.outerHTML=`<div class="empty"><h2>Add your clothes to get outfit picks.</h2><p class="muted">Add at least one top and one bottom (shoes, layers and jackets help too). Each photo gets its background removed automatically.</p><div class="row"><button class="btn pri" id="e-add">Add first item</button><button class="btn" id="e-sample">Try with a sample closet</button></div></div>`;
     $('#e-add').onclick=()=>openItem();$('#e-sample').onclick=async()=>{await addSamples();toast('Sample closet added. You can remove it in Settings.');render()}}
-  const ls=$('#listen');ls&&(ls.onclick=()=>speak(briefing(k,p),ls));
+  const ls=$('#listen');ls&&(ls.onclick=()=>speak(briefing(k,p),ls));if(speaking&&ls)ls.textContent='Stop';
   const we=$('#wx-edit');we&&(we.onclick=()=>openWx(k,w));
   const ain=$('#ai-invite');ain&&(ain.onclick=()=>{S.ai=true;saveS();toast('Smart styling is on. Downloading the model…');aiAnalyse();render()});
   const bk=$('#bk-now');bk&&(bk.onclick=shareBackup);
@@ -910,6 +933,10 @@ function vLaundry(){
 function vSetup(){
   const hours=Array.from({length:24},(_,h)=>h);const hs=(id,v)=>`<select id="${id}">${hours.map(h=>`<option value="${h}" ${h===v?'selected':''}>${fmtH(h)}</option>`).join('')}</select>`;
   $('#view').innerHTML=`<h1 style="margin-bottom:10px">Settings</h1>
+  <section class="sec"><h2>You</h2><label class="f"><span>Your name</span><input type="text" id="s-name" maxlength="40" autocomplete="given-name" value="${esc(S.name||'')}" placeholder="Shown as Hi … and used in the briefing"></label>
+    <label class="f" style="margin-top:10px"><span>Briefing voice</span><select id="s-voice">${VOICES.map(([v,l])=>`<option value="${v}" ${(S.voice||'af_heart')===v?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+    <p class="muted small">Natural voices run on your phone (free, about 90 MB downloaded once, the first briefing takes a little longer). The phone's own voice works offline right away.</p>
+    <div class="row"><button class="btn sm" id="v-test" type="button">Test voice</button></div></section>
   <section class="sec"><h2>Workplace</h2><p class="muted small">The forecast comes from Open-Meteo (free, no account) for this place. Search covers towns and areas, such as Sala Al Jadida or Technopolis Rabat.</p>
     <p>${S.place?`<strong>${esc(S.place.name)}</strong>`:'<span class="muted">Not set</span>'}</p>
     <form id="geo" class="row"><input type="search" id="g-q" placeholder="Search a city or town" style="flex:1 1 220px"><button class="btn dark">Search</button></form><div class="row"><button class="btn ghost" id="g-here" type="button">Use my current location</button><span class="muted small">Tap this while you're at work for the exact spot.</span></div><div class="res" id="g-res"></div></section>
@@ -951,6 +978,9 @@ function vSetup(){
   document.querySelectorAll('[data-lim]').forEach(i=>i.onchange=()=>{const k=i.dataset.lim;S.limits[k]=Math.max(0,Math.min(99,parseInt(i.value)||0));saveS();
     items.filter(x=>x.type===k).forEach(x=>{const d=S.limits[k]>0&&(x.wears||0)>=S.limits[k];if(d!==!!x.dirty){x.dirty=d;putItem(x)}});badge()});
   $('#rem').onchange=async e=>{if(e.target.checked){try{const p=await Notification.requestPermission();if(p!=='granted'){e.target.checked=false;toast('Notifications are blocked for this page');return}}catch{e.target.checked=false;toast('Notifications are not available here');return}}S.remind=e.target.checked;saveS()};
+  $('#s-name').onchange=e=>{S.name=e.target.value.trim();saveS();render()};
+  $('#s-voice').onchange=e=>{S.voice=e.target.value;saveS()};
+  $('#v-test').onclick=e=>speak([`Good morning${S.name?', '+S.name:''}. This is how your weather briefing will sound.`],e.target);
   $('#enh-on').onchange=e=>{S.enhance=e.target.checked;saveS()};
   $('#enh-all').onclick=async e=>{const b=e.target,m=$('#enh-msg'),list=items.filter(i=>(!i.enh||!i.colors)&&!i.sample);if(!list.length){m.textContent='All photos and colours are up to date.';return}
     b.disabled=true;let n=0,done=0;for(const it of list){m.textContent=`Enhancing ${++n} of ${list.length}…`;await new Promise(r=>setTimeout(r));
