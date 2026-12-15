@@ -76,6 +76,8 @@ a.btn{color:inherit;text-decoration:none}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cw{font-size:11px;color:var(--mute);text-align:center}.cd{aspect-ratio:1;background:var(--panel);border-radius:8px;position:relative;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden}.cd span{position:absolute;top:2px;left:4px;font-size:10px;color:var(--mute)}.cd img{max-width:78%;max-height:78%;object-fit:contain}.cd:disabled{opacity:.55;cursor:default}.cd.now{outline:2px solid var(--acc);outline-offset:-2px}
 .brief{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel);border-radius:14px;padding:10px 12px;margin:0 0 10px}.brief p{margin-top:2px;font-size:13px;line-height:1.45}.brief .btn{min-width:76px}
 .dhikr{background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 0 8px;margin:0 0 10px;font-family:Amiri,'Noto Naskh Arabic','Geeza Pro',serif}.dk{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.dk::-webkit-scrollbar{display:none}.dk>div{flex:0 0 100%;scroll-snap-align:start;padding:0 14px;box-sizing:border-box}.dhikr .dt{font-size:18px;line-height:1.7}.dhikr .dm{font-size:12px;opacity:.7;margin-top:2px;font-family:Inter,system-ui,sans-serif}.dots{display:flex;justify-content:center;gap:6px;margin-top:6px}.dots button{width:7px;height:7px;min-height:0;padding:0;border-radius:99px;background:currentColor;opacity:.3;transition:width .2s,opacity .2s}.dots button[aria-current=true]{opacity:.9;width:18px}
+.rate{background:var(--panel);border-radius:14px;padding:10px 12px;margin:0 0 10px}.rate h3{margin-bottom:8px}
+.pal{display:inline-flex;align-items:center;gap:5px;font-size:13px;margin:0 10px 6px 0}.pal i{width:18px;height:18px;border-radius:50%;border:1px solid var(--line);display:inline-block}
 .seg{display:inline-flex;background:var(--panel);border-radius:10px;padding:3px;gap:3px}
 .seg button{min-height:34px;padding:0 12px;border-radius:8px;font-weight:600;font-size:14px;color:var(--mute)}
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
@@ -390,7 +392,7 @@ function aiTerms(parts){/* style coherence and taste match for one candidate out
 
 /* ---------- outfit engine ---------- */
 const clean=t=>items.filter(i=>(t==='top'?i.type==='top'||i.type==='layer':i.type===t)&&!i.dirty);
-function needs(w){const t=w?w.t:15,rain=w?w.rain:0;
+function needs(w){const t=(w?w.t:15)-(S.warmBias||0),rain=w?w.rain:0;
   return {top:t>=22?1:t>=12?2:2.6,bottom:t>=24?1:t>=8?2:2.6,layer:t<16,layerW:t<6?3:2,outer:t<11||rain>=50,outerW:t<2?3:t<8?2.4:1.4,rain:rain>=50}}
 function itemScore(it,role,n,form,seed){
   let s=0;const w=it.warmth+1,f=it.formality+1;
@@ -404,6 +406,7 @@ function itemScore(it,role,n,form,seed){
   s+=(it.pref||0)*.25;
   s+=hash(seed+it.id)*.9;
   if(role==='top'&&it.type==='layer')s-=.3;
+  if(S.pal&&(role==='top'||role==='layer'))s+=palFit(it.color)*.4;
   return s}
 function build(dateKey,form,seed,n,avoidTop,avoidSet){
   const pick=(role,k)=>clean(role).map(it=>({it,s:itemScore(it,role,n,form,seed)-(avoidSet&&avoidSet.has(it.id)?.8:0)})).sort((a,b)=>b.s-a.s).slice(0,k);
@@ -505,8 +508,99 @@ function reason(o,w){const n=needs(w);const r=[];
   if(w){if(n.outer&&n.rain)r.push('rain likely, so a jacket');else if(n.outer)r.push('cold, so outerwear');if(n.layer)r.push('cool, so a layer');if(!n.layer&&!n.outer)r.push(w.t>=22?'warm, so light pieces':'mild, no layer needed')}
   const h=harmonyItems(['top','bottom','layer','outer'].map(k=>o.ids[k]).filter(Boolean).map(byId).filter(Boolean));
   r.push(h>=1?'neutral base with one colour':h>0?'colours that go together':'bold colour mix');
+  if(S.pal){const t=byId(o.ids.layer)||byId(o.ids.top);if(t&&palFit(t.color)>.5)r.push('a colour that suits you')}
   const ai=AIWHY[Object.values(o.ids).filter(Boolean).join()];if(ai){if(ai.zt>.7)r.push('close to what you usually wear');else if(ai.zc>.7)r.push('pieces share a style')}
   return r.join(' · ')}
+
+/* ---------- personal colours (from a face photo, analysed on the phone; the photo is not kept) ---------- */
+const SEASONS={
+  spring:{name:'Warm and light (Spring)',tip:'Warm, clear, light colours. Cream instead of stark white, camel instead of black.',
+    good:[['Cream','#f3e6c8'],['Camel','#c19a6b'],['Coral','#f08070'],['Peach','#f6b38e'],['Warm green','#7fb069'],['Turquoise','#30b5b0'],['Golden yellow','#e8b83a'],['Light navy','#34507a']],
+    avoid:[['Black','#151515'],['Charcoal','#3a3b3f'],['Burgundy','#6e1f2b']]},
+  summer:{name:'Cool and soft (Summer)',tip:'Cool, soft, muted colours. Soft grey and navy instead of black.',
+    good:[['Soft white','#f2f2ee'],['Powder blue','#a9c4e4'],['Lavender','#b7a6d6'],['Dusty rose','#c98c9a'],['Soft grey','#a3a7ad'],['Slate blue','#5d7392'],['Sea green','#6fae9c'],['Navy','#1f2a44']],
+    avoid:[['Orange','#e07a2f'],['Mustard','#d4a72c'],['Black','#151515']]},
+  autumn:{name:'Warm and deep (Autumn)',tip:'Warm, rich, earthy colours. Olive, rust and camel are your friends.',
+    good:[['Olive','#5c6340'],['Camel','#c19a6b'],['Rust','#a5482a'],['Mustard','#d4a72c'],['Teal','#1f6f6f'],['Chocolate','#5a3a22'],['Khaki','#b5a77a'],['Cream','#f3e6c8']],
+    avoid:[['Pure white','#ffffff'],['Fuchsia','#d63a8c'],['Icy blue','#cfe3f5']]},
+  winter:{name:'Cool and deep (Winter)',tip:'Cool, clear, high-contrast colours. Crisp white, black and jewel tones.',
+    good:[['Crisp white','#fbfbfb'],['Black','#151515'],['Navy','#1f2a44'],['Royal blue','#2f5fb3'],['Emerald','#1f8a5b'],['Burgundy','#6e1f2b'],['Charcoal','#3a3b3f'],['Icy grey','#d7dde3']],
+    avoid:[['Beige','#d6c4a1'],['Camel','#c19a6b'],['Orange','#e07a2f'],['Mustard','#d4a72c']]}};
+function lab(hex){const [R,G,B]=hex2rgb(hex).map(v=>{v/=255;return v>.04045?((v+.055)/1.055)**2.4:v/12.92});
+  let x=(R*.4124+G*.3576+B*.1805)/.95047,y=R*.2126+G*.7152+B*.0722,z=(R*.0193+G*.1192+B*.9505)/1.08883;
+  const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;x=f(x);y=f(y);z=f(z);return [116*y-16,500*(x-y),200*(y-z)]}
+const dE=(a,b)=>{const A=lab(a),B=lab(b);return Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2])};
+function palFit(hex){/* +1 close to one of your colours, -1 close to one to avoid, 0 otherwise */
+  const P=S.pal&&SEASONS[S.pal.season];if(!P||!hex)return 0;const g=Math.min(...P.good.map(c=>dE(hex,c[1]))),a=Math.min(...P.avoid.map(c=>dE(hex,c[1])));
+  return g<14?1:a<14?-1:g<24?.5:0}
+async function analyseFace(file){const im=await loadImg(URL.createObjectURL(file));const sc=Math.min(1,320/Math.max(im.naturalWidth,im.naturalHeight));
+  const W=Math.round(im.naturalWidth*sc),H=Math.round(im.naturalHeight*sc),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(im,0,0,W,H);
+  const d=x.getImageData(0,0,W,H).data;const skin=[],dark=[];
+  for(let y=0;y<H;y++)for(let X=0;X<W;X++){const i=(y*W+X)*4,R=d[i],G=d[i+1],B=d[i+2];const Y=.299*R+.587*G+.114*B,Cb=128-.169*R-.331*G+.5*B,Cr=128+.5*R-.419*G-.081*B;
+    const cx=Math.abs(X/W-.5),cy=y/H;
+    if(cx<.3&&cy>.15&&cy<.85&&Y>45&&Y<245&&Cr>135&&Cr<178&&Cb>80&&Cb<130&&R>G&&R>B)skin.push([R,G,B,Y]);
+    if(cx<.35&&cy<.4)dark.push(Y)}
+  x.clearRect(0,0,W,H);c.width=1;/* drop the pixels right away */
+  if(skin.length<300)throw new Error('noskin');
+  skin.sort((a,b)=>a[3]-b[3]);const mid=skin.slice(Math.floor(skin.length*.3),Math.floor(skin.length*.7));
+  const avg=[0,1,2].map(k=>mid.reduce((a,p)=>a+p[k],0)/mid.length);const hex=rgb2hex(...avg);const [L,A,Bb]=lab(hex);
+  dark.sort((a,b)=>a-b);const hair=dark.length?dark[Math.floor(dark.length*.1)]:60;const contrast=avg[0]*.299+avg[1]*.587+avg[2]*.114-hair;
+  const hue=Math.atan2(Bb,A)*180/Math.PI;const warm=hue>=58;const deep=L<60||(contrast>130&&L<70);
+  return {season:warm?(deep?'autumn':'spring'):(deep?'winter':'summer'),skin:hex,warm,deep,at:Date.now()}}
+const swatch=(h,n)=>`<span class="pal"><i style="background:${esc(h)}"></i>${esc(n)}</span>`;
+
+/* ---------- shopping ideas ---------- */
+const VERSATILE=[['White','#f4f4f2'],['Light blue','#a9c4e4'],['Navy','#1f2a44'],['Grey','#8e8e8e'],['Beige','#d6c4a1'],['Olive','#5c6340'],['Burgundy','#6e1f2b'],['Charcoal','#3a3b3f'],['Khaki','#b5a77a']];
+function shopIdeas(){const real=items.filter(i=>!i.sample),pool=real.length>=3?real:items,out=[];const has=f=>pool.some(f);
+  const tops=pool.filter(i=>i.type==='top'||i.type==='layer'),bots=pool.filter(i=>i.type==='bottom');
+  if(!has(i=>i.type==='outer'&&i.waterproof))out.push({t:'A light waterproof jacket',why:'Nothing in your closet is marked waterproof, so rainy days fall back on any jacket.'});
+  if(!has(i=>i.type==='top'&&i.warmth===0))out.push({t:'A light top for hot days',why:'No top is marked light, so warm days get heavier pieces.'});
+  if(!has(i=>i.type==='layer'))out.push({t:'A sweater or cardigan',why:'Cool mornings need a layer you can take off.'});
+  if(!has(i=>i.type==='outer'&&i.warmth===2))out.push({t:'A warm coat',why:'For the coldest mornings.'});
+  if(!has(i=>i.type==='top'&&i.formality===2))out.push({t:'A professional shirt',why:'Important days have no fully formal top to pick.'});
+  if(!has(i=>i.type==='bottom'&&i.formality>=1))out.push({t:'Smart trousers',why:'Every bottom is casual.'});
+  if(tops.length>=3){const dk=tops.filter(i=>hsl(i.color).l<.3).length/tops.length;
+    if(dk>=.7)out.push({t:'A light-coloured top',why:`${Math.round(dk*100)}% of your tops are dark. A light one gives brighter outfits and more contrast.`});
+    if(tops.every(i=>colsOf(i).every(c=>isNeutral(c.h))))out.push({t:'One top with colour',why:'All your tops are neutral. One coloured piece adds variety without making matching harder.'})}
+  if(bots.length>=2&&new Set(bots.map(b=>colourName(b.color))).size===1)out.push({t:'Trousers in another colour',why:`All your bottoms are ${colourName(bots[0].color).toLowerCase()}.`});
+  const P=S.pal&&SEASONS[S.pal.season];const cand=P?P.good:VERSATILE;const own=new Set(tops.map(i=>colourName(i.color)));const ownB=new Set(bots.map(i=>colourName(i.color)));
+  const combos=[];
+  for(const [n,h] of cand){const fake={color:h};if(!own.has(colourName(h))&&bots.length){const k=bots.filter(b=>harmonyItems([fake,b])>=.2).length;combos.push({t:`${n} top`,h,k,of:bots.length,what:'bottoms'})}
+    if(isNeutral(h)&&hsl(h).l<.85&&!ownB.has(colourName(h))&&tops.length){const k=tops.filter(t=>harmonyItems([t,fake])>=.2).length;combos.push({t:`${n} trousers`,h,k,of:tops.length,what:'tops'})}}
+  const rk=(a,b)=>b.k/b.of-a.k/a.of||b.k-a.k,T=combos.filter(c=>c.what==='bottoms').sort(rk),B=combos.filter(c=>c.what==='tops').sort(rk);
+  return {gaps:out,best:[...T.slice(0,2),...B.slice(0,1)].concat(T.slice(2),B.slice(1)).slice(0,3)}}
+
+/* ---------- outfit rating ---------- */
+function rateOutfit(k,v,tag){const w=ST.worn[k];if(!w||!w.ids)return;ST.rate=ST.rate||{};const old=ST.rate[k];
+  const apply=(r,sg)=>{if(!r)return;const dp=(r.v>0?.6:r.v<0?-.6:0)*sg;
+    for(const id of w.ids){const it=byId(id);if(it&&dp){it.pref=Math.max(-5,Math.min(5,(it.pref||0)+dp));putItem(it)}}
+    if(r.tag==='cold')S.warmBias=Math.max(-4,Math.min(4,(S.warmBias||0)+1.5*sg));if(r.tag==='warm')S.warmBias=Math.max(-4,Math.min(4,(S.warmBias||0)-1.5*sg));
+    if(r.v&&S.ai&&sg>0)try{learnTaste(w.ids,r.v>0?.2:-.08)}catch{}};
+  apply(old,-1);const nr={v,tag};if(v==null&&!tag)delete ST.rate[k];else{ST.rate[k]=nr;apply(nr,1)}
+  saveS();clearPlans();saveST()}
+function rateCard(k,label){const r=(ST.rate||{})[k];
+  if(r)return `<div class="done" style="margin-bottom:10px"><span>Thanks. ${label} outfit: ${[r.v>0?'👍':r.v<0?'👎':'',r.tag?{cold:'too cold',warm:'too warm'}[r.tag]:''].filter(Boolean).join(' ')}. Picks will adjust.</span><button class="btn sm" data-rate-undo="${k}">Change</button></div>`;
+  return `<section class="rate"><h3>How was ${label.toLowerCase()} outfit?</h3><div class="row" style="gap:6px"><button class="btn sm" data-rate="${k}" data-v="1" aria-label="Liked it">👍 Liked it</button><button class="btn sm" data-rate="${k}" data-v="-1" aria-label="Did not like it">👎 Not really</button><button class="btn sm" data-rate="${k}" data-t="cold">🥶 Too cold</button><button class="btn sm" data-rate="${k}" data-t="warm">🥵 Too warm</button></div></section>`}
+
+/* ---------- Google Drive backup (automatic, weekly) ---------- */
+let gTok=null,gTokExp=0,gsiP=null;
+const gsiLoad=()=>gsiP||(gsiP=new Promise((res,rej)=>{if(window.google&&google.accounts)return res();const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.onload=res;sc.onerror=()=>{gsiP=null;rej(new Error('gsi'))};document.head.append(sc)}));
+async function gToken(consent){if(gTok&&Date.now()<gTokExp-60e3)return gTok;await gsiLoad();
+  return new Promise((res,rej)=>{const tc=google.accounts.oauth2.initTokenClient({client_id:S.gClient,scope:'https://www.googleapis.com/auth/drive.file',
+    callback:t=>{if(t&&t.access_token){gTok=t.access_token;gTokExp=Date.now()+(+t.expires_in||3600)*1e3;res(gTok)}else rej(new Error(t&&t.error||'denied'))},error_callback:e=>rej(new Error(e&&e.type||'popup'))});
+    tc.requestAccessToken({prompt:consent?'consent':''})})}
+async function driveBackup(consent){const tok=await gToken(consent);const f=backupFile();const meta={name:'Closet backup.json',mimeType:'application/json'};
+  const init=async(id)=>fetch(id?`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=resumable`:'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable',
+    {method:id?'PATCH':'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/json'},body:JSON.stringify(id?{}:meta)});
+  let r=await init(S.gFile);if(r.status===404&&S.gFile){S.gFile=null;r=await init(null)}
+  if(!r.ok)throw new Error('drive '+r.status);const loc=r.headers.get('Location');if(!loc)throw new Error('drive no location');
+  const up=await fetch(loc,{method:'PUT',headers:{'Content-Type':'application/json'},body:f});if(!up.ok)throw new Error('drive upload '+up.status);
+  const j=await up.json().catch(()=>({}));if(j.id)S.gFile=j.id;S.gOn=true;S.lastBackup=Date.now();S.gErr='';saveS()}
+let autoArmed=false;
+function armAutoBackup(){if(autoArmed||!S.gOn||!S.gClient||!backupDue())return;autoArmed=true;
+  const go=async()=>{document.removeEventListener('pointerup',go,true);try{await driveBackup(false);toast('Weekly backup saved to Google Drive');if(route==='setup'||route==='today')render()}
+    catch(e){console.warn(e);S.gErr='The last automatic backup did not go through. Open Settings, Backup, and tap Back up to Drive now.';saveS()}finally{autoArmed=false}};
+  document.addEventListener('pointerup',go,true)}
 
 /* ---------- warnings and backup ---------- */
 function lowClean(){if(!items.length)return [];const w=[];
@@ -519,6 +613,7 @@ async function shareBackup(){const f=backupFile();
   try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Closet backup'});S.lastBackup=Date.now();saveS();toast('Backup shared');render();return}}catch(e){if(e&&e.name==='AbortError')return}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();S.lastBackup=Date.now();saveS();toast('Backup saved to Downloads');render()}catch{toast('Backup could not be saved here')}}
 const backupDue=()=>items.filter(i=>!i.sample).length>=3&&(!S.lastBackup||Date.now()-S.lastBackup>7*864e5);
+const backupNag=()=>backupDue()&&!(S.gOn&&S.gClient&&!S.gErr);
 function pruneWorn(){let ch=false;for(const [d,w] of Object.entries(ST.worn))if(daysBetween(d,dkey())>2&&(w.prev||w.taste)){delete w.prev;delete w.taste;delete w.tasteN;ch=true}if(ch)saveST()}
 
 /* ---------- wear tracking ---------- */
@@ -701,8 +796,9 @@ function vToday(){
   <div class="row" style="justify-content:space-between;margin-bottom:6px"><div class="seg" role="group" aria-label="Day"><button aria-pressed="${dayView==='today'}" data-day="today">Today</button><button aria-pressed="${dayView==='tomorrow'}" data-day="tomorrow">Tomorrow</button></div></div>
   <section class="wx ${w?'scene sky-'+sky(w.code)+(cold?' cold':''):''}">${w?wxScene(sky(w.code),cold):''}${wxHtml}</section>
   ${lowClean().length?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><strong>Laundry soon:</strong> ${esc(lowClean().join(', '))}.</span><a class="btn sm" href="#laundry">Laundry</a></div>`:''}
-  ${backupDue()?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Back up your closet. Last backup: ${S.lastBackup?esc(new Date(S.lastBackup).toLocaleDateString()):'never'}.</span><button class="btn sm dark" id="bk-now">Back up now</button></div>`:''}
+  ${backupNag()?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Back up your closet. Last backup: ${S.lastBackup?esc(new Date(S.lastBackup).toLocaleDateString()):'never'}.</span><button class="btn sm dark" id="bk-now">Back up now</button></div>`:''}
   ${!S.ai&&!empty&&items.length>=3?`<div class="note" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Turn on smart styling: on-device AI that learns your style (free, about 90 MB once).</span><button class="btn sm dark" id="ai-invite">Turn on</button></div>`:AI.msg&&S.ai?`<p class="small muted" id="ai-today" style="margin:-6px 0 14px">${esc(AI.msg)}${AI.pct&&AI.pct<1&&!AI.model?' '+Math.round(AI.pct*100)+'%':''}</p>`:''}
+  ${(()=>{const h=new Date().getHours(),y=dkey(addDays(new Date(),-1)),rt=ST.rate||{};if(dayView==='today'&&ST.worn[today]&&(h>=16||rt[today]))return rateCard(today,"Today's");if(dayView==='today'&&h<16&&ST.worn[y]&&!rt[y]&&daysBetween(y,today)===1)return rateCard(y,"Yesterday's");return ''})()}
   ${w?`<section class="brief"><div><h3>${dayView==='today'?'Your morning briefing':'Tomorrow\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1).filter(x=>x!=='Have a good day.').join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
   <div class="stage">
     <div>
@@ -733,6 +829,8 @@ function vToday(){
   const we=$('#wx-edit');we&&(we.onclick=()=>openWx(k,w));
   const ain=$('#ai-invite');ain&&(ain.onclick=()=>{S.ai=true;saveS();toast('Smart styling is on. Downloading the model…');aiAnalyse();render()});
   const bk=$('#bk-now');bk&&(bk.onclick=shareBackup);
+  el.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{const k2=b.dataset.rate,old=(ST.rate||{})[k2];rateOutfit(k2,b.dataset.v?+b.dataset.v:(old&&old.v)||0,b.dataset.t||null);toast('Thanks, noted');render()});
+  el.querySelectorAll('[data-rate-undo]').forEach(b=>b.onclick=()=>{rateOutfit(b.dataset.rateUndo,null,null);render()});
   const ow=$('#own');ow&&(ow.onclick=()=>openOwn(k,p));
   const sh=$('#shuffle');sh&&(sh.onclick=()=>{ST.plan[k]=makePlan(k,(p.shuffle||0)+1);saveST();render()});
   const ul=$('#unlock');ul&&(ul.onclick=()=>{p.locked=false;saveST();render()});
@@ -897,21 +995,16 @@ function vHistory(){
   const real=items.filter(i=>!i.sample);
   const most=[...items].filter(i=>i.totalWears).sort((a,b)=>b.totalWears-a.totalWears).slice(0,5);const mx=most[0]?most[0].totalWears:1;
   const never=real.filter(i=>!i.totalWears&&Date.now()-(i.created||0)>14*864e5);
-  const gaps=[];const has=f=>items.some(f);
-  if(!has(i=>i.type==='outer'&&i.waterproof))gaps.push('No waterproof jacket for rainy days');
-  if(!has(i=>i.type==='top'&&i.warmth===0))gaps.push('No light top for hot days');
-  if(!has(i=>i.type==='layer'))gaps.push('No layer (sweater or cardigan) for cool mornings');
-  if(!has(i=>i.type==='outer'&&i.warmth===2))gaps.push('No warm coat for cold days');
-  if(!has(i=>i.type==='top'&&i.formality===2))gaps.push('No professional top for important days');
-  if(!has(i=>i.type==='bottom'&&i.formality>=1))gaps.push('No smart trousers');
-  if(!has(i=>i.type==='shoes'))gaps.push('No shoes added yet');
-  if(items.filter(i=>i.type==='top').length<5)gaps.push('Fewer than 5 tops, so outfits will repeat often');
+  const SI=shopIdeas(),P=S.pal&&SEASONS[S.pal.season];
   $('#view').innerHTML=`<h1 style="margin-bottom:4px">History</h1><p class="muted small" style="margin-bottom:10px">${logged} outfit${logged===1?'':'s'} logged in the last 30 days. Tap a day to see it.</p>
   <div class="cal">${['M','T','W','T','F','S','S'].map(d=>`<span class="cw">${d}</span>`).join('')}${days.map(k=>{const l=look(k),d=fromKey(k);return `<button class="cd ${k===today?'now':''}" data-day="${k}" ${l?'':'disabled'} aria-label="${esc(d.toDateString())}"><span>${d.getDate()}</span>${l&&l.pick?`<img src="${esc(l.pick.img)}" alt="">`:''}</button>`}).join('')}</div>
   <p class="small muted" style="margin:8px 0 0">Suggestions avoid repeating the same top and bottom within 7 days.</p>
   <h2 style="margin:18px 0 8px">Most worn</h2>${most.length?`<div class="list">${most.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong class="small">${esc(i.name)}</strong><div class="bar" style="margin-top:4px"><i style="width:${i.totalWears/mx*100}%;background:var(--acc)"></i></div></div><span class="small">${i.totalWears}×</span></div>`).join('')}</div>`:'<p class="muted small">Nothing logged yet.</p>'}
   <h2 style="margin:18px 0 8px">Never worn</h2>${never.length?`<div class="list">${never.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong class="small">${esc(i.name)}</strong><div class="small muted">Added ${esc(new Date(i.created).toLocaleDateString())}</div></div><span></span></div>`).join('')}</div><p class="small muted" style="margin-top:6px">Picks give these a small boost. If you never reach for one, consider removing it.</p>`:'<p class="muted small">Everything has been worn at least once (items added in the last 2 weeks are not counted).</p>'}
-  <h2 style="margin:18px 0 8px">Gaps in your closet</h2>${gaps.length?`<ul class="small" style="margin:0;padding-left:18px">${gaps.map(g=>`<li>${esc(g)}</li>`).join('')}</ul>`:'<p class="muted small">No obvious gaps.</p>'}`;
+  <h2 style="margin:18px 0 8px">Shopping ideas</h2>
+  ${SI.best.length?`<p class="small muted" style="margin-bottom:6px">${P?'From your colours, these':'These'} would add the most new outfits:</p><div class="list">${SI.best.map(x=>`<div class="li"><span style="width:44px;height:44px;border-radius:8px;background:${esc(x.h)};border:1px solid var(--line)"></span><div><strong class="small">${esc(x.t)}</strong><div class="small muted">Goes with ${x.k} of your ${x.of} ${x.what}</div></div><span></span></div>`).join('')}</div>`:''}
+  ${SI.gaps.length?`<ul class="small" style="margin:10px 0 0;padding-left:18px">${SI.gaps.map(g=>`<li><strong>${esc(g.t)}.</strong> ${esc(g.why)}</li>`).join('')}</ul>`:'<p class="muted small" style="margin-top:8px">No obvious gaps.</p>'}
+  ${P?`<h2 style="margin:18px 0 8px">Your colours</h2><p class="small" style="margin-bottom:6px"><strong>${esc(P.name)}.</strong> ${esc(P.tip)}</p><div>${P.good.map(c=>swatch(c[1],c[0])).join('')}</div><p class="small muted" style="margin:4px 0 6px">Go easy on:</p><div>${P.avoid.map(c=>swatch(c[1],c[0])).join('')}</div>`:`<p class="small muted" style="margin-top:14px">Add a face photo in Settings, Your colours, to get ideas in colours that suit you.</p>`}`;
   document.querySelectorAll('.cd[data-day]').forEach(b=>b.onclick=()=>{const k=b.dataset.day,l=look(k);if(!l)return;
     sheet(`<div class="hd"><h2>${esc(fromKey(k).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))}</h2><button class="x" data-close aria-label="Close">×</button></div><div class="list">${l.its.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong>${esc(i.name)}</strong><div class="small muted">${TYPES[i.type].label}</div></div><span></span></div>`).join('')}</div>`)});
 }
@@ -937,6 +1030,11 @@ function vSetup(){
     <label class="f" style="margin-top:10px"><span>Briefing voice</span><select id="s-voice">${VOICES.map(([v,l])=>`<option value="${v}" ${(S.voice||'af_heart')===v?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
     <p class="muted small">Natural voices run on your phone (free, about 90 MB downloaded once, the first briefing takes a little longer). The phone's own voice works offline right away.</p>
     <div class="row"><button class="btn sm" id="v-test" type="button">Test voice</button></div></section>
+  <section class="sec"><h2>Your colours</h2><p class="muted small">Take a selfie in daylight, facing the window, no filter or make-up. Your phone works out your skin undertone and suggests colours that suit you. The photo is analysed on your phone and thrown away right after. Only the result is kept.</p>
+    ${S.pal?`<p class="small" style="margin:8px 0 6px"><span class="pal"><i style="background:${esc(S.pal.skin)}"></i>Skin tone</span> <strong>${esc(SEASONS[S.pal.season].name)}</strong></p><div>${SEASONS[S.pal.season].good.map(c=>swatch(c[1],c[0])).join('')}</div>`:''}
+    <div class="row" style="margin-top:8px"><button class="btn" id="face-b" type="button">${S.pal?'Redo with a new photo':'Add face photo'}</button><input type="file" id="face" accept="image/*" capture="user" hidden>
+    <label class="f" style="grid-template-columns:auto auto;align-items:center;gap:6px"><span class="small">Or pick</span><select id="pal-s" style="width:auto"><option value="">None</option>${Object.entries(SEASONS).map(([k,v])=>`<option value="${k}" ${S.pal&&S.pal.season===k?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label></div>
+    <p class="small muted" id="face-msg" style="margin-top:6px"></p></section>
   <section class="sec"><h2>Workplace</h2><p class="muted small">The forecast comes from Open-Meteo (free, no account) for this place. Search covers towns and areas, such as Sala Al Jadida or Technopolis Rabat.</p>
     <p>${S.place?`<strong>${esc(S.place.name)}</strong>`:'<span class="muted">Not set</span>'}</p>
     <form id="geo" class="row"><input type="search" id="g-q" placeholder="Search a city or town" style="flex:1 1 220px"><button class="btn dark">Search</button></form><div class="row"><button class="btn ghost" id="g-here" type="button">Use my current location</button><span class="muted small">Tap this while you're at work for the exact spot.</span></div><div class="res" id="g-res"></div></section>
@@ -958,9 +1056,14 @@ function vSetup(){
   <section class="sec"><h2>Open with your alarm</h2><p class="muted small">A website can't replace your phone's alarm, but your alarm can open this app as soon as you turn it off.</p>
     <p class="small"><strong>iPhone:</strong> Shortcuts app → Automation → New → Alarm → "Is Stopped" → Run Immediately → add action "Open URLs" with this page's address.</p>
     <p class="small"><strong>Android (Xiaomi and others):</strong> in the free MacroDroid app, add a macro with the trigger Date/Time → "Day/Time" set to your alarm time and work days, and the action "Open website" with this page's address. The app then opens on its own when your alarm rings.</p>
-    <p class="small muted">Then tap Listen to hear the weather and your three choices.</p></section>
+    <p class="small muted">Then tap Listen to hear the weather briefing.</p></section>
   <section class="sec"><h2>Backup</h2><p class="muted small">Your closet is stored only in this browser. "Back up now" opens your phone's share menu: pick Google Drive to keep a copy there (or it saves to Downloads). Restore it on any device. You'll get a reminder if it's been more than a week.</p>
-    <div class="row"><button class="btn" id="exp">Back up now</button><button class="btn" id="impb">Restore from backup</button></div></section>
+    <div class="row"><button class="btn" id="exp">Back up now</button><button class="btn" id="impb">Restore from backup</button></div>
+    <h3 style="margin:14px 0 4px">Automatic weekly backup to Google Drive</h3>
+    <p class="muted small">Free. Once a week, your first tap in the app saves "Closet backup.json" to your Google Drive, replacing last week's copy. The app can only see files it created. It needs a free Google sign-in key for this site (a "client ID", set up once in Google Cloud).</p>
+    <label class="f" style="margin-top:6px"><span>Google client ID</span><input type="text" id="g-client" value="${esc(S.gClient||'')}" placeholder="....apps.googleusercontent.com" autocomplete="off"></label>
+    <div class="row" style="margin-top:8px"><button class="btn dark" id="g-on" type="button">${S.gOn?'Back up to Drive now':'Connect Google Drive'}</button>${S.gOn?'<button class="btn ghost" id="g-off" type="button">Turn off</button>':''}</div>
+    <p class="small ${S.gErr?'':'muted'}" id="g-msg" style="margin-top:6px">${S.gErr?esc(S.gErr):S.gOn?'On. Last backup: '+(S.lastBackup?esc(new Date(S.lastBackup).toLocaleString()):'never')+'.':''}</p></section>
   <section class="sec"><h2>Data</h2><div class="row">${items.some(i=>i.sample)?'<button class="btn" id="rms">Remove sample items</button>':'<button class="btn" id="ads">Add sample items</button>'}<button class="btn ghost" id="wipe">Delete everything</button></div></section>`;
   const setPlace=async(name,lat,lon)=>{S.place={name,lat:+(+lat).toFixed(3),lon:+(+lon).toFixed(3)};saveS();clearPlans();saveST();toast('Workplace set: '+name);render();await loadWeather(true);render()};
   $('#geo').onsubmit=async e=>{e.preventDefault();const q=$('#g-q').value.trim();if(!q)return;const r=$('#g-res');r.innerHTML='<p class="muted small">Searching…</p>';
@@ -981,6 +1084,17 @@ function vSetup(){
   $('#s-name').onchange=e=>{S.name=e.target.value.trim();saveS();render()};
   $('#s-voice').onchange=e=>{S.voice=e.target.value;saveS()};
   $('#v-test').onclick=e=>speak([`Good morning${S.name?', '+S.name:''}. This is how your weather briefing will sound.`],e.target);
+  $('#face-b').onclick=()=>$('#face').click();
+  $('#face').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const m=$('#face-msg');m.textContent='Looking at your skin tone…';
+    try{S.pal=await analyseFace(f);saveS();clearPlans();saveST();render();toast('Your colours: '+SEASONS[S.pal.season].name)}
+    catch(err){console.warn(err);m.textContent='Could not find enough skin in that photo. Try a closer selfie in daylight, face in the middle.'}};
+  $('#pal-s').onchange=e=>{const v=e.target.value;S.pal=v?Object.assign({},S.pal||{},{season:v,manual:true}):null;saveS();clearPlans();saveST();render()};
+  $('#g-client').onchange=e=>{S.gClient=e.target.value.trim();saveS()};
+  $('#g-on').onclick=async()=>{S.gClient=$('#g-client').value.trim();saveS();const m=$('#g-msg');
+    if(!/\.apps\.googleusercontent\.com$/.test(S.gClient)){m.textContent='Paste the client ID first. It ends with .apps.googleusercontent.com.';return}
+    m.textContent='Connecting to Google Drive…';try{await driveBackup(!S.gOn);toast('Backup saved to Google Drive');render()}
+    catch(err){console.warn(err);m.textContent='Google Drive backup did not work ('+err.message+'). Check the client ID and that this site is allowed in it.'}};
+  const goff=$('#g-off');goff&&(goff.onclick=()=>{try{gTok&&google.accounts.oauth2.revoke(gTok)}catch{}S.gOn=false;S.gErr='';gTok=null;saveS();render()});
   $('#enh-on').onchange=e=>{S.enhance=e.target.checked;saveS()};
   $('#enh-all').onclick=async e=>{const b=e.target,m=$('#enh-msg'),list=items.filter(i=>(!i.enh||!i.colors)&&!i.sample);if(!list.length){m.textContent='All photos and colours are up to date.';return}
     b.disabled=true;let n=0,done=0;for(const it of list){m.textContent=`Enhancing ${++n} of ${list.length}…`;await new Promise(r=>setTimeout(r));
@@ -1034,8 +1148,8 @@ function tick(){const now=new Date(),k=dkey(now),h=now.getHours();ST.notified[k]
 
 /* ----- boot ----- */
 addEventListener('hashchange',nav);
-document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'){await loadWeather();if(route==='today')render()}});
-(async()=>{await loadItems();pruneWorn();nav();await loadWeather();if(route==='today')render();if(S.ai)setTimeout(aiAnalyse,1500);tick();setInterval(tick,60e3);setInterval(async()=>{await loadWeather();if(route==='today'&&!dlg.open)render()},30*60e3)})();
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'){armAutoBackup();await loadWeather();if(route==='today')render()}});
+(async()=>{await loadItems();pruneWorn();nav();armAutoBackup();await loadWeather();if(route==='today')render();if(S.ai)setTimeout(aiAnalyse,1500);tick();setInterval(tick,60e3);setInterval(async()=>{await loadWeather();if(route==='today'&&!dlg.open)render()},30*60e3)})();
 }
 </script>
 </body>
