@@ -546,6 +546,25 @@ function straighten(c,type){/* rotate a cut-out so the item stands upright: smal
   if(!ang)return c;
   const D=Math.ceil(Math.hypot(W,H)),o=document.createElement('canvas');o.width=D;o.height=D;const x=o.getContext('2d');
   x.translate(D/2,D/2);x.rotate(ang);x.drawImage(c,-W/2,-H/2);return o}
+function enhance(c){/* auto levels (same for all channels, keeps hue), gentle midtone lift, vibrance, light sharpening; only on the item */
+  const W=c.width,H=c.height,x=c.getContext('2d'),im=x.getImageData(0,0,W,H),d=im.data,N=W*H,hist=new Uint32Array(256);let n=0;
+  for(let i=0;i<N;i++){const j=i*4;if(d[j+3]>200){hist[(d[j]*.299+d[j+1]*.587+d[j+2]*.114)|0]++;n++}}
+  if(n<200)return false;
+  let lo=0,hi=255,a=0;const cut=n*.005;while(lo<254&&(a+=hist[lo])<cut)lo++;a=0;while(hi>1&&(a+=hist[hi])<cut)hi--;
+  if(hi-lo<40)return false;
+  let sc=Math.min(1.6,255/(hi-lo));let mean=0;for(let v=0;v<256;v++)mean+=hist[v]*v;mean/=n;
+  const mid=Math.min(1,Math.max(0,((mean-lo)*sc)/255)),gam=mid<.3?.82:mid<.42?.9:1;/* lift dark garments so their colour shows */
+  const lut=new Uint8ClampedArray(256);for(let v=0;v<256;v++){const t=Math.min(1,Math.max(0,(v-lo)*sc/255));lut[v]=255*Math.pow(t,gam)}
+  const blur=new Float32Array(N*3);
+  for(let i=0;i<N;i++){const j=i*4;if(d[j+3]<8)continue;let r=lut[d[j]],g=lut[d[j+1]],b=lut[d[j+2]];
+    const mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx?(mx-mn)/mx:0,k=.28*(1-sat),avg=(r+g+b)/3;/* vibrance: dull colours get more */
+    r+= (r-avg)*k;g+=(g-avg)*k;b+=(b-avg)*k;d[j]=r;d[j+1]=g;d[j+2]=b}
+  const src=new Uint8ClampedArray(d);/* unsharp mask, 3x3, amount .45 */
+  for(let y=1;y<H-1;y++)for(let X=1;X<W-1;X++){const j=(y*W+X)*4;if(d[j+3]<200)continue;
+    for(let ch=0;ch<3;ch++){let s2=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)s2+=src[j+(dy*W+dx)*4+ch];d[j+ch]=src[j+ch]+(src[j+ch]-s2/9)*.45}}
+  x.putImageData(im,0,0);return true}
+async function enhanceURL(u){const im=await loadImg(u),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);
+  if(!enhance(c))return null;let url=c.toDataURL('image/webp',.9);if(!url.startsWith('data:image/webp'))url=c.toDataURL('image/png');return url}
 async function finish(src,opt={}){/* straighten, crop to the item, shrink, find its colour */
   let im=src instanceof HTMLCanvasElement?src:await loadImg(URL.createObjectURL(src));
   if(opt.straighten){if(!(im instanceof HTMLCanvasElement)){const t=document.createElement('canvas');t.width=im.naturalWidth;t.height=im.naturalHeight;t.getContext('2d').drawImage(im,0,0);im=t}im=straighten(im,opt.type)}
@@ -557,8 +576,9 @@ async function finish(src,opt={}){/* straighten, crop to the item, shrink, find 
   const p=Math.round(Math.max(x1-x0,y1-y0)*.04);x0=Math.max(0,x0-p);y0=Math.max(0,y0-p);x1=Math.min(W-1,x1+p);y1=Math.min(H-1,y1+p);
   const cw=x1-x0+1,ch=y1-y0+1,s=Math.min(1,800/Math.max(cw,ch));
   const o=document.createElement('canvas');o.width=Math.round(cw*s);o.height=Math.round(ch*s);o.getContext('2d').drawImage(c,x0,y0,cw,ch,0,0,o.width,o.height);
+  const enh=S.enhance!==false&&enhance(o);
   let url=o.toDataURL('image/webp',.9);if(!url.startsWith('data:image/webp'))url=o.toDataURL('image/png');
-  return {img:url,color:n?rgb2hex(r/n,g/n,b/n):'#888888'}}
+  return {img:url,color:n?rgb2hex(r/n,g/n,b/n):'#888888',enh}}
 
 /* ---------- sample closet (drawn) ---------- */
 const SHAPES={
@@ -773,7 +793,7 @@ async function processPhoto(){if(!draft||!draft.orig)return;
       catch(err){console.warn('AI background removal unavailable, using simple cut-out',err);msg('Using simple cut-out…');const cc=document.createElement('canvas');cc.width=c.width;cc.height=c.height;cc.getContext('2d').drawImage(c,0,0);out=await finish(floodRemove(cc),{straighten:true,type:draft.type});toast('The AI cut-out could not load, so a simpler one was used. Plain backgrounds work best.')}
     }
     if(!draft)return;
-    draft.img=out.img;draft.color=out.color;$('#i-col').value=out.color;$('#i-cn').textContent=colourName(out.color);
+    draft.img=out.img;draft.color=out.color;draft.enh=out.enh;$('#i-col').value=out.color;$('#i-cn').textContent=colourName(out.color);
     if(S.ai&&draft._new){const d0=draft;(async()=>{try{msg('Recognising the item…');await aiLoad();const emb=await embedImg(out.img);const c=await classify(emb);if(draft!==d0)return;
       const nb=items.filter(i=>i.emb&&!i.sample);if(nb.length>=4){const g=suggestTags(emb,1);c.warmth=g.warmth;c.formality=g.formality}
       Object.assign(draft,{type:c.type,warmth:c.warmth,formality:c.formality,emb,embOf:out.img.length});
@@ -810,7 +830,7 @@ $('#multi').onchange=async e=>{const files=[...e.target.files];e.target.value=''
       if(S.ai){try{await aiLoad();emb=await embedImg(out.img)}catch{}}
       const g=suggestTags(emb,ratio);if(emb){try{const c=await classify(emb);g.type=c.type;if(g.by!=='ai'){g.warmth=c.warmth;g.formality=c.formality}g.by='ai'}catch(err){console.warn('classify failed',err)}}
       if(g.type==='bottom'||g.type==='shoes'){const t=document.createElement('canvas');t.width=im.naturalWidth;t.height=im.naturalHeight;t.getContext('2d').drawImage(im,0,0);out=await finish(t,{straighten:true,type:g.type})}
-      list.push({id:uid(),name:'',type:g.type,color:out.color,warmth:g.warmth,formality:g.formality,waterproof:false,img:out.img,orig,emb:emb||undefined,embOf:emb?out.img.length:undefined,wears:0,dirty:false,pref:0,created:Date.now(),_by:g.by})}
+      list.push({id:uid(),name:'',type:g.type,color:out.color,warmth:g.warmth,formality:g.formality,waterproof:false,img:out.img,enh:out.enh,orig,emb:emb||undefined,embOf:emb?out.img.length:undefined,wears:0,dirty:false,pref:0,created:Date.now(),_by:g.by})}
     catch(err){console.warn('photo failed',err)}}
   if(stop||!list.length){if(!stop)toast('Those photos could not be read');return}
   const opt=(it,key,arr)=>`<div class="opts" data-i="${it.id}" data-k="${key}">${arr.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${String(it[key])===String(v)}">${l}</button>`).join('')}</div>`;
@@ -880,7 +900,9 @@ function vSetup(){
   <section class="sec"><h2>Reminders</h2><label class="sw2"><input type="checkbox" id="rem" ${S.remind?'checked':''}> Notify me at leave time and at the evening question</label>
     <p class="muted small">A web page can't ring like an alarm. Reminders show while the app is open or in a background tab. For a dependable wake-up, add this page to your home screen and open it when your phone alarm goes off.</p></section>
   <section class="sec"><h2>Photo cut-outs</h2><p class="muted small">Redo the background removal on every item with the latest cut-out (cleaner edges, only the main item kept). Items added before originals were saved are skipped; use Replace photo on those.</p>
-    <div class="row"><button class="btn" id="reproc" type="button">Redo all cut-outs</button><span class="small muted" id="reproc-msg">${items.filter(i=>i.orig&&!i.keepBg).length} item(s) can be redone.</span></div></section>
+    <div class="row"><button class="btn" id="reproc" type="button">Redo all cut-outs</button><span class="small muted" id="reproc-msg">${items.filter(i=>i.orig&&!i.keepBg).length} item(s) can be redone.</span></div>
+    <label class="sw2" style="margin-top:12px"><input type="checkbox" id="enh-on" ${S.enhance!==false?'checked':''}> Enhance photos: brighter, truer colours, a little sharper</label>
+    <div class="row" style="margin-top:8px"><button class="btn" id="enh-all" type="button">Enhance existing photos</button><span class="small muted" id="enh-msg">${items.filter(i=>!i.enh&&!i.sample).length} photo(s) not enhanced yet.</span></div></section>
   <section class="sec"><h2>Item types</h2><p class="muted small">Let the AI look at every photo and suggest the right type (for example sweaters as Layer). Sweaters saved as Layer can still be suggested on their own as a top on mild days.</p>
     <div class="row"><button class="btn" id="recls" type="button">Check all item types</button><span class="small muted" id="recls-msg"></span></div></section>
   <section class="sec"><h2>Smart styling</h2><p class="muted small">An AI model runs on your phone to understand each photo, see which pieces share a style, and learn from what you wear. It's free, needs no account, and your photos never leave the phone. The first time it downloads about 90 MB (use Wi-Fi), then it works from the phone's cache.</p>
@@ -909,12 +931,17 @@ function vSetup(){
   document.querySelectorAll('[data-lim]').forEach(i=>i.onchange=()=>{const k=i.dataset.lim;S.limits[k]=Math.max(0,Math.min(99,parseInt(i.value)||0));saveS();
     items.filter(x=>x.type===k).forEach(x=>{const d=S.limits[k]>0&&(x.wears||0)>=S.limits[k];if(d!==!!x.dirty){x.dirty=d;putItem(x)}});badge()});
   $('#rem').onchange=async e=>{if(e.target.checked){try{const p=await Notification.requestPermission();if(p!=='granted'){e.target.checked=false;toast('Notifications are blocked for this page');return}}catch{e.target.checked=false;toast('Notifications are not available here');return}}S.remind=e.target.checked;saveS()};
+  $('#enh-on').onchange=e=>{S.enhance=e.target.checked;saveS()};
+  $('#enh-all').onclick=async e=>{const b=e.target,m=$('#enh-msg'),list=items.filter(i=>!i.enh&&!i.sample);if(!list.length){m.textContent='All photos are already enhanced.';return}
+    b.disabled=true;let n=0,done=0;for(const it of list){m.textContent=`Enhancing ${++n} of ${list.length}…`;await new Promise(r=>setTimeout(r));
+      try{const u=await enhanceURL(it.img);it.enh=true;if(u){it.img=u;done++;delete it.emb;delete it.embOf}await putItem(it)}catch(err){console.warn(err)}}
+    b.disabled=false;m.textContent=`Done, ${done} photo(s) enhanced.`;if(S.ai&&done)aiAnalyse()};
   $('#reproc').onclick=async e=>{const b=e.target;const list=items.filter(i=>i.orig&&!i.keepBg);if(!list.length){toast('No items with a saved original');return}
     b.disabled=true;const m=$('#reproc-msg');let n=0,fail=0;
     for(const it of list){m&&(m.textContent=`Redoing ${++n} of ${list.length}…`);
       try{const src=await loadImg(it.orig);const c=document.createElement('canvas');c.width=src.naturalWidth;c.height=src.naturalHeight;c.getContext('2d').drawImage(src,0,0);
         const out=await finish(await aiCut(c,(t)=>{m&&(m.textContent=`Redoing ${n} of ${list.length}: ${t}`)},it.type),{straighten:true,type:it.type});
-        it.img=out.img;delete it.emb;delete it.embOf;await putItem(it)}catch(err){console.warn(err);fail++}}
+        it.img=out.img;it.enh=out.enh;delete it.emb;delete it.embOf;await putItem(it)}catch(err){console.warn(err);fail++}}
     b.disabled=false;m&&(m.textContent=fail?`Done, ${fail} could not be redone (the cut-out tool may not have loaded).`:'Done.');aiAnalyse()};
   $('#recls').onclick=async e=>{const b=e.target,m=$('#recls-msg');if(!S.ai){S.ai=true;saveS();$('#ai-on').checked=true}
     b.disabled=true;const ch=[];try{await aiLoad();const list=items.filter(i=>!i.sample);let n=0;
