@@ -504,7 +504,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-15 voice-3';
+const APPV='2026-12-16 voice-4';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -514,7 +514,15 @@ function ttsGen(l,voice){const key=voice+'|'+l;if(!ttsCache.has(key)){const pr=T
 function warmVoice(lines){/* after the voice was used once, quietly prepare today's briefing so Listen starts at once */
   clearTimeout(warmT);const voice=S.voice||'af_heart';if(voice==='system'||!S.ttsReady)return;
   warmT=setTimeout(async()=>{try{await ttsLoad();for(const l of lines){if(speaking)return;await ttsGen(l,voice)}}catch{}},2500)}
-async function speak(lines,btnId){const me=++playId;const label=t=>{const b=document.getElementById(btnId);if(b)b.textContent=t};
+/* briefing recorded every few hours by a free GitHub job (voice/record.py): natural voice, starts at once */
+const VOICE_BASE='https://raw.githubusercontent.com/boussaidab1-wq/closet/audio/';const recCache={};
+function recorded(k){if(recCache[k]&&Date.now()-recCache[k].at<10*60e3)return recCache[k].p;
+  const p=(async()=>{try{if(ST.manual[k]||!S.place)return null;const m=await fetch(VOICE_BASE+k+'.json?t='+Math.floor(Date.now()/6e4)).then(r=>r.ok?r.json():null);
+    if(!m||m.leave_hour!==S.morningHour||m.home_hour!==S.leaveHour||Math.abs(m.lat-S.place.lat)>.15||Math.abs(m.lon-S.place.lon)>.15||Date.now()-Date.parse(m.made)>14*3600e3)return null;
+    const h=new Date().getHours(),g=k===dkey()?(h<12?'morning':h<18?'afternoon':'evening'):'tomorrow',v=encodeURIComponent(m.made);
+    return [VOICE_BASE+'greet-'+g+'.mp3?v='+v,VOICE_BASE+k+'.mp3?v='+v]}catch{return null}})();
+  recCache[k]={p,at:Date.now()};return p}
+async function speak(lines,btnId,k){const me=++playId;const label=t=>{const b=document.getElementById(btnId);if(b)b.textContent=t};
   const live=()=>speaking&&me===playId;
   const done=()=>{if(me!==playId)return;speaking=false;ttsStop=null;label('Listen')};
   if(speaking){speaking=false;playId++;ttsStop&&ttsStop();ttsStop=null;if(AU)AU.pause();try{speechSynthesis.cancel()}catch{}label('Listen');return}
@@ -522,6 +530,9 @@ async function speak(lines,btnId){const me=++playId;const label=t=>{const b=docu
   if(voice==='system'){sysSpeak(lines,done);return}
   /* unlock audio during the tap, so playback is still allowed after the voice is ready */
   if(!AU){AU=new Audio()}AU.src=SILENT;AU.play().catch(()=>{});
+  if(k){label('…');const rec=await withTimeout(recorded(k),5000).catch(()=>null);if(!live())return;
+    if(rec){let ok=true;for(const url of rec){label('Stop');ok=await new Promise(res=>{AU.onended=()=>res(true);AU.onerror=()=>res(false);ttsStop=()=>res(true);AU.src=url;AU.play().catch(()=>res(false))});if(!live())return;if(!ok)break}
+      if(ok){done();return}}}
   const fallback=(msg,from)=>{if(!live())return;toast(msg);sysSpeak(lines.slice(from),done)};
   let i=0;
   try{if(!TTS)label('Voice 0%');await withTimeout(ttsLoad(f=>{if(live())label('Voice '+Math.round(f*100)+'%')}),TTS?15e3:600e3);S.ttsReady=true;saveS();if(!live())return;
@@ -854,7 +865,7 @@ function vToday(){
   el.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{p.sel=+b.dataset.sel;saveST();render()});
   if(empty){const st=el.querySelector('.stage');st.outerHTML=`<div class="empty"><h2>Add your clothes to get outfit picks.</h2><p class="muted">Add at least one top and one bottom (shoes, layers and jackets help too). Each photo gets its background removed automatically.</p><div class="row"><button class="btn pri" id="e-add">Add first item</button><button class="btn" id="e-sample">Try with a sample closet</button></div></div>`;
     $('#e-add').onclick=()=>openItem();$('#e-sample').onclick=async()=>{await addSamples();toast('Sample closet added. You can remove it in Settings.');render()}}
-  const ls=$('#listen');ls&&(ls.onclick=()=>speak(briefing(k,p),'listen'));if(speaking&&ls)ls.textContent='Stop';if(ls&&!speaking)warmVoice(briefing(k,p));
+  const ls=$('#listen');ls&&(ls.onclick=()=>speak(briefing(k,p),'listen',k));if(speaking&&ls)ls.textContent='Stop';if(ls&&!speaking)recorded(k);
   const we=$('#wx-edit');we&&(we.onclick=()=>openWx(k,w));
   const ain=$('#ai-invite');ain&&(ain.onclick=()=>{S.ai=true;saveS();toast('Smart styling is on. Downloading the model…');aiAnalyse();render()});
   const bk=$('#bk-now');bk&&(bk.onclick=shareBackup);
