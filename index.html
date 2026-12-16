@@ -73,7 +73,7 @@ a.btn{color:inherit;text-decoration:none}
 .wx .d{font-size:13px;line-height:1.4;color:var(--mute)}
 .wx .d strong{color:var(--ink);font-weight:600}
 .li .opts button{background:var(--bg)}.li .opts button[aria-pressed=true]{background:var(--ink)}
-.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cw{font-size:11px;color:var(--mute);text-align:center}.cd{aspect-ratio:1;background:var(--panel);border-radius:8px;position:relative;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden}.cd span{position:absolute;top:2px;left:4px;font-size:10px;color:var(--mute)}.cd img{max-width:78%;max-height:78%;object-fit:contain}.cd:disabled{opacity:.55;cursor:default}.cd.now{outline:2px solid var(--acc);outline-offset:-2px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cw{font-size:11px;color:var(--mute);text-align:center}.cd{aspect-ratio:1;background:var(--panel);border-radius:8px;position:relative;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden}.cd span{position:absolute;top:2px;left:4px;font-size:10px;color:var(--mute)}.cd img{max-width:78%;max-height:78%;object-fit:contain}.cd:disabled{opacity:.55;cursor:default}.cd.now{outline:2px solid var(--acc);outline-offset:-2px}.cd.fut{background:transparent;border:1px dashed var(--line)}
 .brief{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel);border-radius:14px;padding:10px 12px;margin:0 0 10px}.brief p{margin-top:2px;font-size:13px;line-height:1.45}.brief .btn{min-width:76px}
 .dhikr{background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 0 8px;margin:0 0 10px;font-family:Amiri,'Noto Naskh Arabic','Geeza Pro',serif}.dk{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.dk::-webkit-scrollbar{display:none}.dk>div{flex:0 0 100%;scroll-snap-align:start;padding:0 14px;box-sizing:border-box}.dhikr .dt{font-size:18px;line-height:1.7}.dhikr .dm{font-size:12px;opacity:.7;margin-top:2px;font-family:Inter,system-ui,sans-serif}.dots{display:flex;justify-content:center;gap:6px;margin-top:6px}.dots button{width:7px;height:7px;min-height:0;padding:0;border-radius:99px;background:currentColor;opacity:.3;transition:width .2s,opacity .2s}.dots button[aria-current=true]{opacity:.9;width:18px}
 .rate{background:var(--panel);border-radius:14px;padding:10px 12px;margin:0 0 10px}.rate h3{margin-bottom:8px}
@@ -1028,8 +1028,10 @@ $('#multi').onchange=async e=>{const files=[...e.target.files];e.target.value=''
 
 /* ----- History and insights ----- */
 function vHistory(){
-  const today=dkey(),start=addDays(fromKey(today),-34);const off=(start.getDay()+6)%7;const first=addDays(start,-off);
-  const days=[];for(let d=new Date(first);d<=fromKey(today);d=addDays(d,1))days.push(dkey(d));
+  const today=dkey(),logs=Object.keys(ST.worn).filter(k=>ST.worn[k]&&ST.worn[k].ids).sort();/* calendar runs forward from the first logged outfit */
+  const start=fromKey(logs[0]&&logs[0]<today?logs[0]:today);const first=addDays(start,-((start.getDay()+6)%7));
+  let last=addDays(fromKey(today),7);const minEnd=addDays(first,34);if(last<minEnd)last=minEnd;last=addDays(last,(7-last.getDay())%7);
+  const days=[];for(let d=new Date(first);d<=last;d=addDays(d,1))days.push(dkey(d));
   const look=k=>{const w=ST.worn[k];if(!w||!w.ids)return null;const its=w.ids.map(byId).filter(Boolean);const pick=its.find(i=>i.type==='layer')||its.find(i=>i.type==='top')||its[0];return {its,pick}};
   const logged=days.filter(k=>daysBetween(k,today)<30&&look(k)).length;
   const real=items.filter(i=>!i.sample);
@@ -1037,7 +1039,7 @@ function vHistory(){
   const never=real.filter(i=>!i.totalWears&&Date.now()-(i.created||0)>14*864e5);
   const SI=shopIdeas(),P=S.pal&&SEASONS[S.pal.season];
   $('#view').innerHTML=`<h1 style="margin-bottom:4px">History</h1><p class="muted small" style="margin-bottom:10px">${logged} outfit${logged===1?'':'s'} logged in the last 30 days. Tap a day to see it.</p>
-  <div class="cal">${['M','T','W','T','F','S','S'].map(d=>`<span class="cw">${d}</span>`).join('')}${days.map(k=>{const l=look(k),d=fromKey(k);return `<button class="cd ${k===today?'now':''}" data-day="${k}" ${l?'':'disabled'} aria-label="${esc(d.toDateString())}"><span>${d.getDate()}</span>${l&&l.pick?`<img src="${esc(l.pick.img)}" alt="">`:''}</button>`}).join('')}</div>
+  <div class="cal">${['M','T','W','T','F','S','S'].map(d=>`<span class="cw">${d}</span>`).join('')}${days.map(k=>{const l=look(k),d=fromKey(k);return `<button class="cd ${k===today?'now':''} ${k>today?'fut':''}" data-day="${k}" ${l?'':'disabled'} aria-label="${esc(d.toDateString())}"><span>${d.getDate()===1||k===days[0]?esc(d.toLocaleDateString(undefined,{month:'short'}))+' ':''}${d.getDate()}</span>${l&&l.pick?`<img src="${esc(l.pick.img)}" alt="">`:''}</button>`}).join('')}</div>
   <p class="small muted" style="margin:8px 0 0">Suggestions avoid repeating the same top and bottom within 7 days.</p>
   <h2 style="margin:18px 0 8px">Most worn</h2>${most.length?`<div class="list">${most.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong class="small">${esc(i.name)}</strong><div class="bar" style="margin-top:4px"><i style="width:${i.totalWears/mx*100}%;background:var(--acc)"></i></div></div><span class="small">${i.totalWears}×</span></div>`).join('')}</div>`:'<p class="muted small">Nothing logged yet.</p>'}
   <h2 style="margin:18px 0 8px">Never worn</h2>${never.length?`<div class="list">${never.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong class="small">${esc(i.name)}</strong><div class="small muted">Added ${esc(new Date(i.created).toLocaleDateString())}</div></div><span></span></div>`).join('')}</div><p class="small muted" style="margin-top:6px">Picks give these a small boost. If you never reach for one, consider removing it.</p>`:'<p class="muted small">Everything has been worn at least once (items added in the last 2 weeks are not counted).</p>'}
