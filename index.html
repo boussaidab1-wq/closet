@@ -71,7 +71,7 @@ a.btn{color:inherit;text-decoration:none}
 .snowfall{animation:snowfall 4s linear infinite}@keyframes snowfall{from{transform:translate(0,-30px)}to{transform:translate(-10px,30px)}}
 .hourly{background:linear-gradient(180deg,#3d86d6,#5b9ae0);color:#fff;border-radius:16px;padding:10px 0 8px;margin:-4px 0 10px}:root[data-theme=dark] .hourly{background:linear-gradient(180deg,#22476f,#2b5682)}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .hourly{background:linear-gradient(180deg,#22476f,#2b5682)}}
 .hs{overflow-x:auto;scrollbar-width:none;padding:0 6px}.hs::-webkit-scrollbar{display:none}.hourly svg text{fill:#fff;font:700 15px Inter,system-ui,sans-serif}
-.hr{display:flex}.hr>div{width:54px;flex:none;display:grid;justify-items:center;gap:2px}.hr .hi{width:26px;height:26px}.hr small{font-size:10px;opacity:.85}.hr b{font-size:12px;font-weight:500;opacity:.85}
+.hr{display:flex}.hr>div{width:54px;flex:none;display:grid;justify-items:center;gap:2px}.hr .hi{width:26px;height:26px}.hr small{font-size:10px;opacity:.85}.hr b{font-size:12px;font-weight:500;opacity:.85}.hr b.lv{opacity:1;font-weight:700;background:#ffffff33;border-radius:99px;padding:0 6px}
 .wd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;margin:8px 14px 0;padding-top:6px;border-top:1px solid #ffffff33}.wd div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #ffffff1f;font-size:13px}.wd dt{opacity:.85}.wd dd{margin:0;font-weight:700}
 .wx .lo{font-size:.5em;color:var(--mute);letter-spacing:-.02em}
 .wx .d{font-size:13px;line-height:1.4;color:var(--mute)}
@@ -352,7 +352,7 @@ function wxScene(k,cold){const [a,b]=SKYBG[k]||SKYBG.cloud;let g='';
 const MOON='<path d="M30 10a14 14 0 1 0 8 25A16 16 0 0 1 30 10z" fill="#ffd98a"/>';
 const DIRS=['North','Northeast','East','Southeast','South','Southwest','West','Northwest'];
 function hourlyHtml(k){const d=WX&&WX.days&&WX.days[k];if(!d)return '';const now=new Date(),isT=k===dkey();
-  const h0=isT?now.getHours():Math.max(0,S.morningHour-1),h1=Math.min(23,Math.max(h0+11,S.leaveHour+1));
+  const nh=now.getHours(),h0=isT?Math.min(nh,S.morningHour):Math.max(0,S.morningHour-1),h1=Math.min(23,Math.max(h0+11,S.leaveHour+1));
   const hs=[];for(let h=h0;h<=h1;h++)if(d.hours[h])hs.push(h);if(hs.length<3)return '';
   const T=hs.map(h=>Math.round(d.hours[h].temp)),lo=Math.min(...T),hi=Math.max(...T),cw=54,W=hs.length*cw,Y=t=>58-(hi===lo?.5:(t-lo)/(hi-lo))*34;
   const pts=hs.map((h,i)=>[i*cw+cw/2,Y(T[i])]);let path=`M0 ${pts[0][1]} L${pts[0][0]} ${pts[0][1]}`;
@@ -362,9 +362,9 @@ function hourlyHtml(k){const d=WX&&WX.days&&WX.days[k];if(!d)return '';const now
   const cur=d.hours[isT?now.getHours():S.morningHour]||d.hours[hs[0]];const tm=x=>x?x.slice(11,16):'';
   const rain=Math.max(...hs.map(h=>d.hours[h].rain||0));
   const det=[cur.ws!=null?['Wind',`${DIRS[Math.round((cur.wd||0)/45)%8]} ${Math.round(cur.ws)} km/h`]:null,cur.hum!=null?['Humidity',Math.round(cur.hum)+'%']:null,['Real feel',Math.round(cur.feel)+'°'],
-    cur.uv!=null?['UV',Math.round(isT?cur.uv:(d.uv??cur.uv))]:null,cur.pr!=null?['Pressure',Math.round(cur.pr)+' mbar']:null,['Chance of rain',rain+'%'],d.rise?['Sunrise',tm(d.rise)]:null,d.set?['Sunset',tm(d.set)]:null].filter(Boolean);
-  return `<section class="hourly" aria-label="Hourly forecast"><div class="hs"><div style="width:${W}px"><svg width="${W}" height="70" viewBox="0 0 ${W} 70" aria-hidden="true"><path d="${path}" fill="none" stroke="#d7f53b" stroke-width="3" stroke-linecap="round"/>${pts.map((p,i)=>`<text x="${p[0]}" y="${p[1]-9}" text-anchor="middle">${T[i]}°</text>`).join('')}${isT?`<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="4" fill="#fff"/>`:''}</svg>
-    <div class="hr">${hs.map((h,i)=>`<div>${ic(h)}<small>${d.hours[h].ws!=null?Math.round(d.hours[h].ws)+' km/h':''}</small><b>${isT&&i===0?'Now':pad(h)+':00'}</b></div>`).join('')}</div></div></div>
+    cur.uv!=null?['UV',Math.round(isT?cur.uv:(d.uv??cur.uv))]:null,['Chance of rain',rain+'%'],d.rise?['Sunrise',tm(d.rise)]:null,d.set?['Sunset',tm(d.set)]:null].filter(Boolean);
+  return `<section class="hourly" aria-label="Hourly forecast"><div class="hs"><div style="width:${W}px"><svg width="${W}" height="70" viewBox="0 0 ${W} 70" aria-hidden="true"><path d="${path}" fill="none" stroke="#d7f53b" stroke-width="3" stroke-linecap="round"/>${pts.map((p,i)=>`<text x="${p[0]}" y="${p[1]-9}" text-anchor="middle">${T[i]}°</text>`).join('')}${isT&&hs.indexOf(nh)>=0?`<circle cx="${pts[hs.indexOf(nh)][0]}" cy="${pts[hs.indexOf(nh)][1]}" r="4" fill="#fff"/>`:''}</svg>
+    <div class="hr">${hs.map((h,i)=>`<div>${ic(h)}<small>${d.hours[h].ws!=null?Math.round(d.hours[h].ws)+' km/h':''}</small><b ${h===S.morningHour?'class="lv"':''}>${isT&&h===nh?'Now':pad(h)+':00'}</b></div>`).join('')}</div></div></div>
     <dl class="wd">${det.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(String(b))}</dd></div>`).join('')}</dl></section>`}
 
 /* ---------- on-device AI (CLIP image embeddings) ---------- */
@@ -526,7 +526,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-16 hourly-1';
+const APPV='2026-12-16 hourly-2';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
