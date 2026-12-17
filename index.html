@@ -431,6 +431,7 @@ function itemScore(it,role,n,form,seed){
   s+=hash(seed+it.id)*.9;
   if(role==='top'&&it.type==='layer')s-=.3;
   if(S.pal&&(role==='top'||role==='layer'))s+=palFit(it.color)*.4;
+  if(n.rain&&(role==='bottom'||role==='shoes')){const L=hsl(it.color).l;if(L>.55)s-=role==='bottom'?3.5:2;else if(L>.4)s-=role==='bottom'?1.2:.6;else s+=.4}/* rain: dark bottoms and shoes hide splashes */
   return s}
 function build(dateKey,form,seed,n,avoidTop,avoidSet){
   const pick=(role,k)=>clean(role).map(it=>({it,s:itemScore(it,role,n,form,seed)-(avoidSet&&avoidSet.has(it.id)?.8:0)})).sort((a,b)=>b.s-a.s).slice(0,k);
@@ -526,7 +527,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-16 hourly-2';
+const APPV='2026-12-17 rain-1';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -567,7 +568,7 @@ async function speak(lines,btnId,k){const me=++playId;const label=t=>{const b=do
   catch(err){console.warn('Natural voice problem, using phone voice',err);
     fallback(err.message==='slow'?'The natural voice is slow right now, so the phone voice reads the rest.':'The natural voice could not play, so the phone voice is used.',i)}}
 function reason(o,w){const n=needs(w);const r=[];
-  if(w){if(n.outer&&n.rain)r.push('rain likely, so a jacket');else if(n.outer)r.push('cold, so outerwear');if(n.layer)r.push('cool, so a layer');if(!n.layer&&!n.outer)r.push(w.t>=22?'warm, so light pieces':'mild, no layer needed')}
+  if(w){if(n.outer&&n.rain)r.push('rain likely, so a jacket');if(n.rain)r.push('dark trousers for the rain');else if(n.outer)r.push('cold, so outerwear');if(n.layer)r.push('cool, so a layer');if(!n.layer&&!n.outer)r.push(w.t>=22?'warm, so light pieces':'mild, no layer needed')}
   const h=harmonyItems(['top','bottom','layer','outer'].map(k=>o.ids[k]).filter(Boolean).map(byId).filter(Boolean));
   r.push(h>=1?'neutral base with one colour':h>0?'colours that go together':'bold colour mix');
   if(S.pal){const t=byId(o.ids.layer)||byId(o.ids.top);if(t&&palFit(t.color)>.5)r.push('a colour that suits you')}
