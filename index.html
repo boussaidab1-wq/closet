@@ -287,16 +287,16 @@ const WMO={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48
 let WX=LS.get('wx',null),wxErr=null,wxLoading=false;
 async function loadWeather(force){
   if(!S.place){WX=null;return}
-  const fresh=WX&&WX.v===2&&WX.key===S.place.lat+','+S.place.lon&&Date.now()-WX.at<45*60e3&&WX.days&&WX.days[dkey()];
+  const fresh=WX&&WX.v===3&&WX.key===S.place.lat+','+S.place.lon&&Date.now()-WX.at<20*60e3&&WX.days&&WX.days[dkey()];
   if(fresh&&!force)return;
   wxLoading=true;
   try{
-    const u='https://api.open-meteo.com/v1/forecast?latitude='+S.place.lat+'&longitude='+S.place.lon+'&hourly=apparent_temperature,temperature_2m,precipitation_probability,weather_code,relative_humidity_2m,wind_speed_10m,wind_direction_10m,uv_index,pressure_msl,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset,uv_index_max&timezone=auto&forecast_days=3';
+    const u='https://api.open-meteo.com/v1/forecast?latitude='+S.place.lat+'&longitude='+S.place.lon+'&current=precipitation,weather_code&hourly=apparent_temperature,temperature_2m,precipitation_probability,precipitation,weather_code,relative_humidity_2m,wind_speed_10m,wind_direction_10m,uv_index,pressure_msl,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset,uv_index_max&timezone=auto&forecast_days=3';
     const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
     const days={};
     j.daily.time.forEach((d,i)=>{days[d]={code:j.daily.weather_code[i],max:j.daily.temperature_2m_max[i],min:j.daily.temperature_2m_min[i],rain:j.daily.precipitation_probability_max[i]??0,wind:j.daily.wind_speed_10m_max[i]??0,rise:(j.daily.sunrise||[])[i],set:(j.daily.sunset||[])[i],uv:(j.daily.uv_index_max||[])[i],hours:{}}});
-    j.hourly.time.forEach((t,i)=>{const d=t.slice(0,10),h=+t.slice(11,13);if(days[d])days[d].hours[h]={feel:j.hourly.apparent_temperature[i],temp:j.hourly.temperature_2m[i],rain:j.hourly.precipitation_probability[i]??0,code:j.hourly.weather_code?j.hourly.weather_code[i]:null,hum:(j.hourly.relative_humidity_2m||[])[i],ws:(j.hourly.wind_speed_10m||[])[i],wd:(j.hourly.wind_direction_10m||[])[i],uv:(j.hourly.uv_index||[])[i],pr:(j.hourly.pressure_msl||[])[i],day:(j.hourly.is_day||[])[i]}});
-    WX={key:S.place.lat+','+S.place.lon,at:Date.now(),days,v:2};LS.set('wx',WX);wxErr=null;
+    j.hourly.time.forEach((t,i)=>{const d=t.slice(0,10),h=+t.slice(11,13);if(days[d])days[d].hours[h]={feel:j.hourly.apparent_temperature[i],temp:j.hourly.temperature_2m[i],rain:j.hourly.precipitation_probability[i]??0,code:j.hourly.weather_code?j.hourly.weather_code[i]:null,mm:(j.hourly.precipitation||[])[i],hum:(j.hourly.relative_humidity_2m||[])[i],ws:(j.hourly.wind_speed_10m||[])[i],wd:(j.hourly.wind_direction_10m||[])[i],uv:(j.hourly.uv_index||[])[i],pr:(j.hourly.pressure_msl||[])[i],day:(j.hourly.is_day||[])[i]}});
+    WX={key:S.place.lat+','+S.place.lon,at:Date.now(),days,v:3,cur:j.current?{code:j.current.weather_code,mm:j.current.precipitation||0,at:Date.now()}:null};LS.set('wx',WX);wxErr=null;
   }catch(e){wxErr='Live weather could not load, so you can enter it by hand.'}
   wxLoading=false;
 }
@@ -305,7 +305,10 @@ function dayWeather(k){
   const d=WX&&WX.days&&WX.days[k];
   if(d&&!m){
     const hm=d.hours[S.morningHour]||{},he=d.hours[S.leaveHour]||{};
-    let rain=0;for(let h=S.morningHour;h<=S.leaveHour;h++)rain=Math.max(rain,(d.hours[h]||{}).rain||0);
+    let rain=0,mm=0;for(let h=S.morningHour;h<=S.leaveHour;h++){const x=d.hours[h]||{};rain=Math.max(rain,x.rain||0);mm+=x.mm||0}
+    if(mm>=.5)rain=Math.max(rain,60);/* rain actually forecast in mm, even if the % looks low */
+    const wetNow=k===dkey()&&WX.cur&&Date.now()-WX.cur.at<3*3600e3&&(WX.cur.mm>0||(WX.cur.code>=51&&WX.cur.code<=99));
+    if(wetNow)rain=Math.max(rain,85);if((ST.wet||{})[k])rain=Math.max(rain,90);
     const aM=hm.temp??d.min,aE=he.temp??d.max,fM=hm.feel??aM,fE=he.feel??aE;
     /* decisions use a blend of real and feels-like temperature; feels-like alone runs cold on humid, still mornings */
     const bM=(aM+fM)/2,bE=(aE+fE)/2;
@@ -313,7 +316,7 @@ function dayWeather(k){
     const cnt={};for(let h=S.morningHour;h<=S.leaveHour;h++){const c=(d.hours[h]||{}).code;if(c!=null)cnt[c]=(cnt[c]||0)+1}
     const sev=Object.keys(cnt).filter(c=>c>=51).sort((a,b)=>cnt[b]-cnt[a])[0];
     const common=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
-    const code=sev&&cnt[sev]>=2?sev:common??d.code;
+    let code=sev&&cnt[sev]>=2?sev:common??d.code;if((wetNow||(ST.wet||{})[k])&&+code<51)code=wetNow&&WX.cur.code>=51?WX.cur.code:61;
     return {src:'live',t:Math.round(Math.min(bM,bE)),aM:Math.round(aM),aE:Math.round(aE),tM:Math.round(fM),tE:Math.round(fE),max:Math.round(d.max),min:Math.round(d.min),rain,wind:Math.round(d.wind),txt:WMO[code]||'',code:+code}
   }
   if(m)return {src:'manual',t:m.t,tM:m.t,tE:m.t,rain:m.rain?70:0,txt:m.rain?'Rain expected':'',wind:0,code:m.rain?63:m.t>=20?0:2};
@@ -417,7 +420,7 @@ function aiTerms(parts){/* style coherence and taste match for one candidate out
 /* ---------- outfit engine ---------- */
 const clean=t=>items.filter(i=>(t==='top'?i.type==='top'||i.type==='layer':i.type===t)&&!i.dirty);
 function needs(w){const t=(w?w.t:15)-(S.warmBias||0),rain=w?w.rain:0;
-  return {top:t>=22?1:t>=12?2:2.6,bottom:t>=24?1:t>=8?2:2.6,layer:t<16,layerW:t<6?3:2,outer:t<11||rain>=50,outerW:t<2?3:t<8?2.4:1.4,rain:rain>=50}}
+  return {top:t>=22?1:t>=12?2:2.6,bottom:t>=24?1:t>=8?2:2.6,layer:t<16,layerW:t<6?3:2,outer:t<11||rain>=40,outerW:t<2?3:t<8?2.4:1.4,rain:rain>=40}}
 function itemScore(it,role,n,form,seed){
   let s=0;const w=it.warmth+1,f=it.formality+1;
   if(role==='top')s-=1.4*Math.abs(w-n.top);
@@ -468,12 +471,12 @@ function makePlan(k,shuffle){
   if(!imp&&pro&&pro.top!==main.top)outfits.push({kind:'pro',ids:pro});
   if(imp&&casual&&casual.top!==main.top)outfits.push({kind:'casual',ids:casual});
   if(alt&&!outfits.some(o=>o.ids.top===alt.top))outfits.splice(1,0,{kind:'alt',ids:alt});
-  return {imp,shuffle:shuffle||0,wt:w?w.t:null,rain:w?w.rain>=50:false,outfits,sel:0}}
+  return {imp,shuffle:shuffle||0,wt:w?w.t:null,rain:w?w.rain>=40:false,outfits,sel:0}}
 const byId=id=>items.find(i=>i.id===id);
 function planValid(p,k){if(!p)return false;
   if(ST.worn[k])return p.outfits.every(o=>Object.values(o.ids).filter(Boolean).every(id=>byId(id)));
   if(!p.locked){if(p.imp!==!!ST.important[k])return false;
-  const w=dayWeather(k);if(w&&p.wt!=null&&(Math.abs(w.t-p.wt)>=4||(w.rain>=50)!==p.rain))return false;
+  const w=dayWeather(k);if(w&&p.wt!=null&&(Math.abs(w.t-p.wt)>=4||(w.rain>=40)!==p.rain))return false;
   if(w&&p.wt==null)return false;}
   const worn=ST.worn[k];
   return p.outfits.every((o,i)=>Object.values(o.ids).filter(Boolean).every(id=>{const it=byId(id);return it&&(!it.dirty||(worn&&worn.ids.includes(id)))}))}
@@ -527,7 +530,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-17 rain-1';
+const APPV='2026-12-17 rain-2';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -677,7 +680,7 @@ async function shareBackup(){const f=backupFile();
   try{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();S.lastBackup=Date.now();saveS();toast('Backup saved to Downloads');render()}catch{toast('Backup could not be saved here')}}
 const backupDue=()=>items.filter(i=>!i.sample).length>=3&&(!S.lastBackup||Date.now()-S.lastBackup>7*864e5);
 const backupNag=()=>backupDue()&&!(S.gOn&&S.gClient&&!S.gErr);
-function pruneWorn(){let ch=false;for(const [d,w] of Object.entries(ST.worn))if(daysBetween(d,dkey())>2&&(w.prev||w.taste)){delete w.prev;delete w.taste;delete w.tasteN;ch=true}if(ch)saveST()}
+function pruneWorn(){let ch=false;for(const d of Object.keys(ST.wet||{}))if(daysBetween(d,dkey())>1){delete ST.wet[d];ch=true}for(const [d,w] of Object.entries(ST.worn))if(daysBetween(d,dkey())>2&&(w.prev||w.taste)){delete w.prev;delete w.taste;delete w.tasteN;ch=true}if(ch)saveST()}
 
 /* ---------- wear tracking ---------- */
 function applyWear(k,ids){const prev={};
@@ -851,7 +854,7 @@ function vToday(){
   const o=p&&p.outfits[p.sel]||p&&p.outfits[0];
   const showAsk=dayView==='tomorrow';
   const morn=w?(w.src==='live'?w.aM:w.t):null,cold=w&&morn<=10;
-  const wxHtml=w?`<div class="t">${skyIcon(sky(w.code))}${w.src==='live'?w.max+'°<span class="lo">/'+w.min+'°</span>':w.t+'°'}</div><div class="d">${cold?`<span class="chip">❄ Cold morning, ${morn}°</span><br>`:''}<strong>${esc(w.txt)}</strong>${w.src==='live'?`<br>${w.aM}° at ${fmtH(S.morningHour)} (feels ${w.tM}°), ${w.aE}° at ${fmtH(S.leaveHour)} (feels ${w.tE}°)${w.rain?` · rain ${w.rain}%`:''}${w.wind>=30?` · windy ${w.wind} km/h`:''}<br>${esc(S.place.name)}`:'<br>Entered by hand'} <button class="btn sm ghost" id="wx-edit" style="margin-top:6px">${w.src==='live'?'Override':'Change'}</button></div>`
+  const wxHtml=w?`<div class="t">${skyIcon(sky(w.code))}${w.src==='live'?w.max+'°<span class="lo">/'+w.min+'°</span>':w.t+'°'}</div><div class="d">${cold?`<span class="chip">❄ Cold morning, ${morn}°</span><br>`:''}<strong>${esc(w.txt)}</strong>${w.src==='live'?`<br>${w.aM}° at ${fmtH(S.morningHour)} (feels ${w.tM}°), ${w.aE}° at ${fmtH(S.leaveHour)} (feels ${w.tE}°)${w.rain?` · rain ${w.rain}%`:''}${w.wind>=30?` · windy ${w.wind} km/h`:''}<br>${esc(S.place.name)}`:'<br>Entered by hand'} <button class="btn sm ghost" id="wx-edit" style="margin-top:6px">${w.src==='live'?'Override':'Change'}</button>${w.src==='live'?` <button class="btn sm ghost" id="wx-wet" style="margin-top:6px" aria-pressed="${!!(ST.wet||{})[k]}">${(ST.wet||{})[k]?'☔ Raining (undo)':'☔ It\'s raining'}</button>`:''}</div>`
     :`<div class="d" style="grid-column:1/-1">${S.place?(wxLoading?'Loading weather…':esc(wxErr||'No forecast for this day yet.')):'Set your workplace in Settings to get the forecast.'} <button class="btn sm ghost" id="wx-edit">Enter weather</button>${S.place?'':' <a class="btn sm" href="#setup">Set workplace</a>'}</div>`;
   const dh=dhikrToday();
   el.innerHTML=`
@@ -891,6 +894,7 @@ function vToday(){
     $('#e-add').onclick=()=>openItem();$('#e-sample').onclick=async()=>{await addSamples();toast('Sample closet added. You can remove it in Settings.');render()}}
   const ls=$('#listen');ls&&(ls.onclick=()=>speak(briefing(k,p),'listen',k));if(speaking&&ls)ls.textContent='Stop';if(ls&&!speaking)recorded(k);
   const we=$('#wx-edit');we&&(we.onclick=()=>openWx(k,w));
+  const ww=$('#wx-wet');ww&&(ww.onclick=()=>{ST.wet=ST.wet||{};if(ST.wet[k])delete ST.wet[k];else ST.wet[k]=true;const p0=ST.plan[k];if(p0&&!p0.locked&&!ST.worn[k])delete ST.plan[k];saveST();toast(ST.wet[k]?'Got it, picks now include a rain jacket':'Rain flag removed');render()});
   const ain=$('#ai-invite');ain&&(ain.onclick=()=>{S.ai=true;saveS();toast('Smart styling is on. Downloading the model…');aiAnalyse();render()});
   const bk=$('#bk-now');bk&&(bk.onclick=shareBackup);
   el.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{const k2=b.dataset.rate,old=(ST.rate||{})[k2];rateOutfit(k2,b.dataset.v?+b.dataset.v:(old&&old.v)||0,b.dataset.t||null);toast('Thanks, noted');render()});
