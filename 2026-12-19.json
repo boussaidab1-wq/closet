@@ -1,0 +1,15 @@
+{
+ "date": "2026-12-19",
+ "leave_hour": 8,
+ "home_hour": 18,
+ "lat": 34.0,
+ "lon": -6.74,
+ "voice": "af_heart",
+ "lines": [
+  "Here's the weather today. It's overcast, with a high of 20 and a low of 14 degrees.",
+  "At 8 AM it will be about 16 degrees, but it will feel more like 13, so a chilly start.",
+  "By 6 PM it should be around 17, which is mild.",
+  "Rain is likely, with a 73 percent chance."
+ ],
+ "made": "2026-12-19T20:25+00:00"
+}

@@ -1,0 +1,15 @@
+{
+ "date": "2026-12-20",
+ "leave_hour": 8,
+ "home_hour": 18,
+ "lat": 34.0,
+ "lon": -6.74,
+ "voice": "af_heart",
+ "lines": [
+  "Here's the weather tomorrow. It's partly cloudy, with a high of 16 and a low of 12 degrees.",
+  "At 8 AM it will be about 14 degrees, so a chilly start.",
+  "By 6 PM it should be around 14, which is chilly.",
+  "There's a small chance of rain, around 33 percent."
+ ],
+ "made": "2026-12-19T20:25+00:00"
+}
