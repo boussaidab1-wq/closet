@@ -256,7 +256,14 @@ const rgb2hex=(r,g,b)=>'#'+[r,g,b].map(v=>pad(Math.round(v).toString(16)).slice(
 function hsl(hex){let [r,g,b]=hex2rgb(hex).map(v=>v/255);const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h=0,s=0;const l=(mx+mn)/2;
   if(mx!==mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h*=60}return {h,s,l}}
 const NAMES=[['Black','#151515'],['White','#f4f4f2'],['Grey','#8e8e8e'],['Charcoal','#3a3b3f'],['Navy','#1f2a44'],['Blue','#2f5fb3'],['Light blue','#a9c4e4'],['Denim','#3d5a80'],['Green','#2e7d4f'],['Olive','#5c6340'],['Khaki','#b5a77a'],['Beige','#d6c4a1'],['Brown','#6b4226'],['Burgundy','#6e1f2b'],['Red','#c62f2f'],['Pink','#e8a1b3'],['Yellow','#e8c547'],['Orange','#e07a2f'],['Purple','#6d4a8f']];
-function colourName(hex){const [r,g,b]=hex2rgb(hex);let best=NAMES[0],bd=1e9;for(const n of NAMES){const [R,G,B]=hex2rgb(n[1]);const d=(r-R)**2*2+(g-G)**2*4+(b-B)**2*3;if(d<bd){bd=d;best=n}}return best[0]}
+function labOf(hex){const [R,G,B]=hex2rgb(hex).map(v=>{v/=255;return v>.04045?((v+.055)/1.055)**2.4:v/12.92});
+  let x=(R*.4124+G*.3576+B*.1805)/.95047,y=R*.2126+G*.7152+B*.0722,z=(R*.0193+G*.1192+B*.9505)/1.08883;const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;x=f(x);y=f(y);z=f(z);return [116*y-16,500*(x-y),200*(y-z)]}
+const CNAMES=[['Navy','#1f2a44'],['Blue','#2f5fb3'],['Light blue','#a9c4e4'],['Denim','#4a6a8f'],['Green','#2e7d4f'],['Dark green','#1f3d2b'],['Olive','#5c6340'],['Khaki','#b5a77a'],['Burgundy','#6e1f2b'],['Red','#c62f2f'],['Pink','#e8a1b3'],['Yellow','#e8c547'],['Mustard','#c9a02c'],['Orange','#e07a2f'],['Purple','#6d4a8f'],['Teal','#1f6f6f'],['Lavender','#b7a6d6']];
+function colourName(hex){const [L,A,B]=labOf(hex),C=Math.hypot(A,B),h=(Math.atan2(B,A)*180/Math.PI+360)%360;
+  if(C<7||(L<14&&C<14)){if(L>88)return 'White';if(L>72)return B>5?'Cream':'Light grey';if(L>40)return 'Grey';if(L>24)return 'Charcoal';return h>200&&h<290&&C>4&&L>10?'Navy':'Black'}
+  if(h>=20&&h<95&&C<45){/* browns, tans, beiges */if(L<45)return 'Brown';if(L<72&&C>22)return 'Camel';if(L<62)return 'Taupe';return C>14?'Beige':L>85?'Cream':'Beige'}
+  if(h>=200&&h<300&&L<32)return 'Navy';
+  let best='Grey',bd=1e9;for(const [n,c] of CNAMES){const q=labOf(c),d=Math.hypot(L-q[0],A-q[1],B-q[2]);if(d<bd){bd=d;best=n}}return best}
 function isNeutral(hex){const {h,s,l}=hsl(hex);if(s<.18||l<.16||l>.9)return true;if(h>=195&&h<=235&&s<.6&&l<.5)return true;/* navy, denim */if(h>=18&&h<=50&&s<.55)return true;/* beige, brown, khaki */if(h>=50&&h<=90&&s<.3&&l<.45)return true;/* olive */return false}
 const colsOf=it=>it.colors&&it.colors.length?it.colors:[{h:it.color,p:1}];
 function harmonyItems(its){/* items can have up to 3 colours; a patterned piece is fine with neutrals or with pieces that repeat its colours */
@@ -278,6 +285,22 @@ function palette(c){/* 1 to 3 main colours of the item, with their share */
   let cl=C.filter(c2=>c2[3]>0).map(c2=>({h:rgb2hex(c2[0],c2[1],c2[2]),n:c2[3]}));
   const m=[];for(const c2 of cl.sort((a,b)=>b.n-a.n)){const nm=colourName(c2.h),same=m.find(x=>colourName(x.h)===nm);if(same)same.n+=c2.n;else m.push(c2)}/* merge shades of the same colour */
   const tot=px.length;return m.sort((a,b)=>b.n-a.n).map(x=>({h:x.h,p:Math.round(x.n/tot*100)/100})).filter((x,i)=>i===0||x.p>=.12).slice(0,3)}
+const fam=hex=>{const n=colourName(hex);return n==='Cream'||n==='White'?'light':n==='Light grey'||n==='Grey'||n==='Charcoal'?'grey':n==='Black'?'black':n==='Brown'||n==='Camel'||n==='Taupe'||n==='Beige'||n==='Khaki'?'brown':n};
+const busy=it=>colsOf(it).filter(c=>c.p>=.2).length>=2&&new Set(colsOf(it).filter(c=>c.p>=.2).map(c=>fam(c.h))).size>=2;
+function styleRules(top,bot,sh,lay,out){let s=0;const pcs=[top,bot,lay,out].filter(Boolean);
+  /* black shoes with a brown jacket or brown trousers, and brown shoes with black trousers: classic clash */
+  if(sh){const sf=fam(sh.color);if(sf==='black'&&pcs.some(p=>(p===out||p===bot)&&fam(p.color)==='brown'))s-=1.2;
+    if(sf==='brown'&&fam(bot.color)==='black')s-=.6;
+    if(out&&sf===fam(out.color)&&(sf==='brown'||sf==='black'))s+=.5}/* shoes echo the jacket */
+  /* too many colour families in one look */
+  const F=new Set(pcs.flatMap(p=>colsOf(p).filter((c,i)=>i===0||c.p>=.2).map(c=>fam(c.h))));F.delete('light');if(F.size>3)s-=.7*(F.size-3);
+  /* only one patterned or two-colour piece */
+  if(pcs.filter(busy).length>=2)s-=1;
+  /* a patterned piece reads best when another piece repeats one of its colours */
+  const bz=pcs.find(busy);if(bz){const own=new Set(colsOf(bz).filter(c=>c.p>=.2).map(c=>colourName(c.h)));if(pcs.some(p=>p!==bz&&own.has(colourName(p.color))))s+=.4}
+  /* contrast between top half and trousers */
+  const tl=labOf((lay||top).color)[0],bl=labOf(bot.color)[0];if(Math.abs(tl-bl)<8&&fam((lay||top).color)===fam(bot.color))s-=.5;
+  return s}
 function harmony(hexes){const chrom=hexes.filter(h=>!isNeutral(h)).map(h=>hsl(h).h);let sc=0;
   if(chrom.length<=1)sc=1;else if(chrom.length===2){let d=Math.abs(chrom[0]-chrom[1]);d=Math.min(d,360-d);sc=d<35?.6:d>150?.2:-1}else sc=-1.6;
   return sc}
@@ -450,7 +473,10 @@ function build(dateKey,form,seed,n,avoidTop,avoidSet){
     let sc=parts.reduce((a,p)=>a+p.s,0)+1.6*harmonyItems(parts.filter(p=>p.it.type!=='shoes').map(p=>p.it));
     const tl=hsl(t.it.color).l,bl=hsl(b.it.color).l;if(Math.abs(tl-bl)<.07&&colourName(t.it.color)===colourName(b.it.color))sc-=.6;
     if(recent.has(t.it.id+'|'+b.it.id))sc-=1.6;
-    cands.push({sc,ai:aiTerms(parts),ids:{top:t.it.id,bottom:b.it.id,shoes:sh&&sh.it.id,layer:l&&l.it.id,outer:o&&o.it.id}});
+    sc+=styleRules(t.it,b.it,sh&&sh.it,l&&l.it,o&&o.it);
+    let top=t.it,lay=l&&l.it;if(lay&&(lay.warmth<top.warmth||(lay.warmth===top.warmth&&/shirt|chemise|oxford/i.test(lay.name)&&!/shirt|chemise|oxford/i.test(top.name)))){const x=top;top=lay;lay=x}/* shirt underneath, knit on top */
+    if(lay&&lay.warmth===0&&top.warmth===0)sc-=2.5;/* two thin shirts on top of each other */
+    cands.push({sc,ai:aiTerms(parts),ids:{top:top.id,bottom:b.it.id,shoes:sh&&sh.it.id,layer:lay&&lay.id,outer:o&&o.it.id}});
   }
   const z=k=>{const v=cands.map(c=>c.ai&&c.ai[k]).filter(x=>x!=null);if(v.length<3)return null;const m=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1;return x=>(x-m)/sd};
   const zc=z('coh'),zt=z('taste');
@@ -530,7 +556,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-17 rain-2';
+const APPV='2026-12-21 colours-1';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -573,7 +599,10 @@ async function speak(lines,btnId,k){const me=++playId;const label=t=>{const b=do
 function reason(o,w){const n=needs(w);const r=[];
   if(w){if(n.outer&&n.rain)r.push('rain likely, so a jacket');if(n.rain)r.push('dark trousers for the rain');else if(n.outer)r.push('cold, so outerwear');if(n.layer)r.push('cool, so a layer');if(!n.layer&&!n.outer)r.push(w.t>=22?'warm, so light pieces':'mild, no layer needed')}
   const h=harmonyItems(['top','bottom','layer','outer'].map(k=>o.ids[k]).filter(Boolean).map(byId).filter(Boolean));
-  r.push(h>=1?'neutral base with one colour':h>0?'colours that go together':'bold colour mix');
+  {const its=['top','layer','bottom','outer'].map(k=>byId(o.ids[k])).filter(Boolean),sh=byId(o.ids.shoes),out=byId(o.ids.outer);
+   const chrom=[...new Set(its.flatMap(i=>colsOf(i).filter((c,j)=>j===0||c.p>=.2).map(c=>c.h)).filter(x=>!isNeutral(x)).map(colourName))];
+   r.push(chrom.length===0?'all neutrals':chrom.length===1?`${chrom[0].toLowerCase()} as the only colour`:h>0?`${chrom.slice(0,2).join(' and ').toLowerCase()} go together`:'bold colour mix');
+   if(sh&&out&&fam(sh.color)===fam(out.color)&&['brown','black'].includes(fam(sh.color)))r.push(`${fam(sh.color)} shoes match the jacket`)}
   if(S.pal){const t=byId(o.ids.layer)||byId(o.ids.top);if(t&&palFit(t.color)>.5)r.push('a colour that suits you')}
   const ai=AIWHY[Object.values(o.ids).filter(Boolean).join()];if(ai){if(ai.zt>.7)r.push('close to what you usually wear');else if(ai.zc>.7)r.push('pieces share a style')}
   return r.join(' · ')}
@@ -1209,9 +1238,9 @@ function tick(){const now=new Date(),k=dkey(now),h=now.getHours();ST.notified[k]
   if(route==='today'&&dayView==='today'&&h>=S.eveningHour&&!n.flip){n.flip=1;dayView='tomorrow';render()}}
 
 /* ----- boot ----- */
-addEventListener('hashchange',nav);
+addEventListener('hashchange',nav);window.__closet={palette,colourName,harmonyItems,loadImg,hsl};
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'){armAutoBackup();await loadWeather();if(route==='today')render()}});
-(async()=>{await loadItems();pruneWorn();nav();armAutoBackup();await loadWeather();if(route==='today')render();if(S.ai)setTimeout(aiAnalyse,1500);tick();setInterval(tick,60e3);setInterval(async()=>{await loadWeather();if(route==='today'&&!dlg.open)render()},30*60e3)})();
+(async()=>{await loadItems();if(!S.cfix){const oldNames=['Black','White','Grey','Charcoal','Navy','Blue','Light blue','Denim','Green','Olive','Khaki','Beige','Brown','Burgundy','Red','Pink','Yellow','Orange','Purple'];for(const it of items){const m=oldNames.find(nm=>it.name===nm+' '+TYPES[it.type].label.toLowerCase()||it.name===nm+' '+TYPES[it.type].label);if(m){it.name=colourName(it.color)+' '+TYPES[it.type].label.toLowerCase();await putItem(it)}}S.cfix=1;saveS();clearPlans();saveST()}pruneWorn();nav();armAutoBackup();await loadWeather();if(route==='today')render();if(S.ai)setTimeout(aiAnalyse,1500);tick();setInterval(tick,60e3);setInterval(async()=>{await loadWeather();if(route==='today'&&!dlg.open)render()},30*60e3)})();
 }
 </script>
 </body>
