@@ -562,7 +562,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 weekdays-1';
+const APPV='2026-12-25 flatlay-1';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -993,6 +993,7 @@ function openItem(it){
   const opt=(key,arr)=>`<div class="opts" role="group" data-k="${key}">${arr.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${String(draft[key])===String(v)}">${l}</button>`).join('')}</div>`;
   sheet(`<div class="hd"><h2>${it?'Edit item':'Add item'}</h2><button class="x" data-close aria-label="Close">×</button></div>
   <div class="drop" id="drop">${draft.img?`<img src="${esc(draft.img)}" alt="">`:'<p><strong>Choose a photo</strong></p><p class="small muted">On your phone this can open the camera.<br>Plain background works best.</p>'}</div>
+  ${draft.img&&!draft._new?`<div class="note small" style="display:grid;gap:6px"><span><strong>Want a steamed, flat-lay photo?</strong> Copy the prompt, open the Gemini app, attach this item's photo and paste. Save the result, then tap Replace photo.</span><div class="row"><button class="btn sm dark" id="gm-copy" type="button">Copy prompt</button><label class="sw2 small"><input type="checkbox" id="keepcol" checked> Keep colour labels when replacing</label></div></div>`:''}
   <div class="row"><button class="btn" id="photo">${draft.img?'Replace photo':'Choose photo'}</button><label class="sw2 small"><input type="checkbox" id="keepbg" ${draft.keepBg?'checked':''}> Keep background</label>${draft.orig?'<button class="btn sm ghost" id="redo" type="button">Redo cut-out</button>':''}${draft.img?'<span class="row" style="gap:6px"><button class="btn sm ghost" id="rotl" type="button" aria-label="Rotate left">⟲ Rotate</button><button class="btn sm ghost" id="rotr" type="button" aria-label="Rotate right">Rotate ⟳</button></span>':''}</div>
   <label class="f">Name<input type="text" id="i-name" value="${esc(draft.name)}" placeholder="e.g. White oxford shirt" maxlength="60"></label>
   <div class="f"><span>Type</span>${opt('type',Object.entries(TYPES).map(([k,v])=>[k,v.label]))}</div>
@@ -1006,6 +1007,9 @@ function openItem(it){
   const sb=$('#sheet-body');
   sb.querySelectorAll('.opts').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=g.dataset.k;draft[k]=k==='type'?b.dataset.v:+b.dataset.v;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(k==='type')$('#wpw').classList.toggle('hide',draft.type!=='outer')});
   $('#i-col').oninput=e=>{draft.color=e.target.value;if(draft.colors&&draft.colors[0])draft.colors[0].h=draft.color;$('#i-cn').textContent=colourName(draft.color);$('#i-sw').innerHTML=swatches(draft)};
+  const gm=$('#gm-copy');gm&&(gm.onclick=async()=>{const kind={top:'shirt or top',bottom:'trousers',layer:'sweater or layer',outer:'jacket',shoes:'pair of shoes'}[draft.type]||'garment';
+    const t=`Turn this photo into a professional e-commerce product photo of the same ${kind}. Show it perfectly steamed, with no wrinkles, laid flat and straight, seen from directly above, centred on a plain light grey background with soft even light and a gentle shadow. Keep the exact same colours, pattern, fabric texture, buttons, logos, stitching and proportions. Do not add, remove or change any detail, and do not add a person, hanger, tags or text.`;
+    try{await navigator.clipboard.writeText(t);toast('Prompt copied. Open Gemini, attach the photo and paste.')}catch{sheet(`<div class="hd"><h2>Prompt</h2><button class="x" data-close aria-label="Close">×</button></div><p class="small" style="user-select:all">${esc(t)}</p>`)}});
   $('#keepbg').onchange=e=>{draft.keepBg=e.target.checked;if(draft.orig)processPhoto();else if(draft.img&&draft.keepBg)toast('This item was saved before originals were kept. Use Replace photo to change it.')};
   const rd=$('#redo');rd&&(rd.onclick=()=>processPhoto());
   const rot=async dir=>{if(!draft||!draft.img)return;draft.img=await rotateURL(draft.img,dir);if(draft.orig)draft.orig=await rotateURL(draft.orig,dir);delete draft.emb;delete draft.embOf;
@@ -1037,7 +1041,7 @@ async function processPhoto(){if(!draft||!draft.orig)return;
       catch(err){console.warn('AI background removal unavailable, using simple cut-out',err);msg('Using simple cut-out…');const cc=document.createElement('canvas');cc.width=c.width;cc.height=c.height;cc.getContext('2d').drawImage(c,0,0);out=await finish(floodRemove(cc),{straighten:true,type:draft.type});toast('The AI cut-out could not load, so a simpler one was used. Plain backgrounds work best.')}
     }
     if(!draft)return;
-    draft.img=out.img;draft.color=out.color;draft.colors=out.colors;draft.enh=out.enh;$('#i-sw')&&($('#i-sw').innerHTML=swatches(draft));$('#i-col').value=out.color;$('#i-cn').textContent=colourName(out.color);
+    const keepC=draft._new!==true&&draft.color&&$('#keepcol')&&$('#keepcol').checked;draft.img=out.img;if(!keepC){draft.color=out.color;draft.colors=out.colors}draft.enh=out.enh;$('#i-sw')&&($('#i-sw').innerHTML=swatches(draft));$('#i-col').value=draft.color;$('#i-cn').textContent=colourName(draft.color);
     if(S.ai&&draft._new){const d0=draft;(async()=>{try{msg('Recognising the item…');await aiLoad();const emb=await embedImg(out.img);const c=await classify(emb);if(draft!==d0)return;
       const nb=items.filter(i=>i.emb&&!i.sample);if(nb.length>=4){const g=suggestTags(emb,1);c.warmth=g.warmth;c.formality=g.formality}
       Object.assign(draft,{type:c.type,warmth:c.warmth,formality:c.formality,emb,embOf:out.img.length});
