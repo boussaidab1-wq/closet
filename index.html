@@ -346,6 +346,23 @@ dialog{border-radius:22px}
 .card{-webkit-touch-callout:none;user-select:none}
 .card.lift{position:fixed;z-index:60;transform:scale(1.06);box-shadow:0 14px 34px #0006;pointer-events:none;transition:transform .12s}
 .card.ph{background:transparent;border:1.5px dashed var(--line)}
+.dk>div{cursor:pointer}
+.dhikr .cnt{display:inline-block;margin-inline-start:6px;background:#ffffff22;color:#f6f0e2;border-radius:99px;padding:0 8px;font-weight:600;font-family:Inter,system-ui,sans-serif;font-size:11px}
+.dhikr .cnt.ok{background:#e3cf98;color:#123628}
+.dhikr .dots button.ok{background:#9fe0b8;opacity:1}
+.dhdone{font-size:11px;color:#e3cf98;margin-inline-start:8px;font-family:Amiri,serif}
+.dhhint{display:none}
+.pray{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:5px 10px;margin:0 0 8px}
+.pray .hj{font-family:Amiri,serif;font-size:13px;white-space:nowrap;color:var(--ink)}
+.pray .pt{flex:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;text-align:center}
+.pray .pt small{display:block;font-size:8.5px;color:var(--mute);letter-spacing:.02em}.pray .pt b{font-size:11.5px;font-weight:600}
+.pray .pt .nx b{color:var(--acc)}.pray .pt .nx small{color:var(--acc)}
+.rd{font-family:Amiri,serif;font-size:15px;margin-top:4px}.rd small{font-family:Inter,sans-serif;font-size:10px;opacity:.8}
+.fri{background:linear-gradient(135deg,#235843,#123628);color:#f6f0e2;border-radius:14px;padding:6px 12px;margin:0 0 8px;font-size:12.5px}
+.fri summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px}.fri summary::-webkit-details-marker{display:none}.fri summary::after{content:'▾';margin-left:auto;opacity:.7}
+.fri .dt{font-family:Amiri,serif;font-size:15.5px;line-height:1.6;margin-top:6px}.fri .dm{font-size:10.5px;color:#e3cf98}
+.duas{display:grid;gap:10px}.duas>div{background:linear-gradient(135deg,#235843,#123628);color:#f6f0e2;border-radius:14px;padding:10px 12px}
+.duas .dt{font-family:Amiri,serif;font-size:18px;line-height:1.7}.duas .dm{font-size:11px;color:#e3cf98;margin-top:2px}
 </style>
 </head>
 <body>
@@ -652,8 +669,9 @@ function pairMemory(ids){const P=ST.pairs||{};ids=ids.filter(Boolean);let s=0;fo
 const clean=t=>items.filter(i=>(t==='top'?i.type==='top'||i.type==='layer':i.type===t)&&!i.dirty);
 function needs(w){const t=(w?w.t:15)-(S.warmBias||0),rain=w?w.rain:0;
   return {top:t>=22?1:t>=12?2:2.6,bottom:t>=24?1:t>=8?2:2.6,layer:t<16,layerW:t<6?3:2,outer:t<11||rain>=40,outerW:t<2?3:t<8?2.4:1.4,rain:rain>=40}}
+let FRI=false;/* Friday: best clothes, white first */
 function itemScore(it,role,n,form,seed){
-  let s=0;const w=it.warmth+1,f=it.formality+1;
+  let s=0;if(FRI){s+=(it.pref||0)*.15;if((role==='top'||role==='layer')&&cg(it.color)==='white')s+=1}const w=it.warmth+1,f=it.formality+1;
   if(role==='top')s-=1.4*Math.abs(w-n.top);
   if(role==='bottom')s-=1.2*Math.abs(w-n.bottom);
   if(role==='layer')s-=1.2*Math.abs(w-n.layerW);
@@ -705,8 +723,8 @@ function build(dateKey,form,seed,n,avoidTop,avoidSet){
 const AIWHY={};
 const avgForm=o=>{const v=Object.values(o).filter(Boolean).map(id=>byId(id)).filter(Boolean).filter(i=>i.type!=='shoes');return v.reduce((a,i)=>a+i.formality,0)/(v.length||1)};
 function makePlan(k,shuffle){
-  const w=dayWeather(k),n=needs(w);const imp=!!ST.important[k];const seed=k+':'+(shuffle||0);
-  const casual=build(k,1.4,seed,n);if(!casual)return null;
+  const w=dayWeather(k),n=needs(w);FRI=isFri(k)&&!n.rain;const imp=!!ST.important[k];const seed=k+':'+(shuffle||0);
+  const casual=build(k,FRI?2:1.4,seed,n);if(!casual)return null;
   const pro=build(k,3,seed+'p',n,imp?null:casual.top,new Set(Object.values(casual)));
   const main=imp?(pro||casual):casual;
   const used=new Set([...Object.values(main||{}),...Object.values(pro||{})].filter(Boolean));
@@ -715,6 +733,7 @@ function makePlan(k,shuffle){
   if(!imp&&pro&&pro.top!==main.top)outfits.push({kind:'pro',ids:pro});
   if(imp&&casual&&casual.top!==main.top)outfits.push({kind:'casual',ids:casual});
   if(alt&&!outfits.some(o=>o.ids.top===alt.top))outfits.splice(1,0,{kind:'alt',ids:alt});
+  FRI=false;
   return {imp,shuffle:shuffle||0,wt:w?w.t:null,rain:w?w.rain>=40:false,outfits,sel:0}}
 const byId=id=>items.find(i=>i.id===id);
 function planValid(p,k){if(!p)return false;
@@ -774,7 +793,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 reorder';
+const APPV='2026-12-25 islamic-1';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -1126,6 +1145,32 @@ const ADHKAR=[
 ["اللهم عالم الغيب والشهادة، فاطر السماوات والأرض، رب كل شيء ومليكه، أشهد أن لا إله إلا أنت، أعوذ بك من شر نفسي، ومن شر الشيطان وشركه، وأن أقترف على نفسي سوءا أو أجره إلى مسلم.","مرة واحدة","رواه الترمذي وأبو داود"],
 ["أستغفر الله وأتوب إليه.","مائة مرة","رواه البخاري ومسلم"],
 ["الله لا إله إلا هو الحي القيوم، لا تأخذه سنة ولا نوم، له ما في السماوات وما في الأرض، من ذا الذي يشفع عنده إلا بإذنه، يعلم ما بين أيديهم وما خلفهم، ولا يحيطون بشيء من علمه إلا بما شاء، وسع كرسيه السماوات والأرض، ولا يئوده حفظهما، وهو العلي العظيم.","آية الكرسي، مرة واحدة","سورة البقرة 255"]];
+/* ---------- prayer times (Morocco: Fajr 19°, Isha 17°, Dhuhr and Maghrib +5 min as published by the Ministry of Habous) and Hijri date ---------- */
+function prayerTimes(date,lat,lon){const D=Math.PI/180,tz=-date.getTimezoneOffset()/60,jd=Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/864e5+2440587.5-lon/360;
+  const sun=t=>{const d=jd+t-2451545,g=(357.529+.98560028*d)%360,q=(280.459+.98564736*d)%360,L=(q+1.915*Math.sin(g*D)+.02*Math.sin(2*g*D))%360,e=23.439-.00000036*d;
+    const RA=Math.atan2(Math.cos(e*D)*Math.sin(L*D),Math.cos(L*D))/D/15,dec=Math.asin(Math.sin(e*D)*Math.sin(L*D))/D;let eq=q/15-((RA%24)+24)%24;eq=((eq+12)%24+24)%24-12;return {dec,eq}};
+  const noon=t=>12-sun(t).eq,at=(ang,t,ccw)=>{const s=sun(t),v=Math.acos((-Math.sin(ang*D)-Math.sin(s.dec*D)*Math.sin(lat*D))/(Math.cos(s.dec*D)*Math.cos(lat*D)))/D/15;return noon(t)+(ccw?-v:v)};
+  const asr=t=>{const s=sun(t);return at(-Math.atan(1/(1+Math.tan(Math.abs(lat-s.dec)*D)))/D,t)},a=h=>h+tz-lon/15;
+  return [['Fajr','الفجر',a(at(19,5/24,1))],['Sunrise','الشروق',a(at(.833,6/24,1))+1/60],['Dhuhr','الظهر',a(noon(.5))+5/60],['Asr','العصر',a(asr(13/24))],['Maghrib','المغرب',a(at(.833,18/24))+5/60],['Isha','العشاء',a(at(17,18/24))]]}
+const hm=h=>{const m=Math.round(h*60);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+function hijri(date){const d=new Date(date);d.setDate(d.getDate()+(S.hijriAdj||0));d.setHours(12);try{return new Intl.DateTimeFormat('ar-MA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(d)}catch{return ''}}
+function prayerHtml(k){if(!S.place||S.place.lat==null)return '';const d=fromKey(k),P=prayerTimes(d,S.place.lat,S.place.lon),isT=k===dkey(),now=new Date(),h=now.getHours()+now.getMinutes()/60;
+  const nx=isT?P.findIndex(x=>x[0]!=='Sunrise'&&x[2]>h):-1;
+  return `<section class="pray" aria-label="Prayer times"><div class="hj" lang="ar" dir="rtl">${esc(hijri(d))}</div><div class="pt">${P.map((x,i)=>`<div class="${i===nx?'nx':''}"><small>${x[0]}</small><b>${hm(x[2])}</b></div>`).join('')}</div></section>`}
+/* du'a when dressing and leaving home, after "Wearing this" */
+function duaSheet(){sheet(`<div class="hd"><h2>Before you go</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <div class="duas" lang="ar" dir="rtl">
+    <div><p class="dt">الْحَمْدُ لِلَّهِ الَّذِي كَسَانِي هَذَا الثَّوْبَ، وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ.</p><p class="dm">دعاء لبس الثوب · رواه أبو داود (4023) والترمذي (3458)</p></div>
+    <div><p class="dt">بِسْمِ اللَّهِ، تَوَكَّلْتُ عَلَى اللَّهِ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ.</p><p class="dm">دعاء الخروج من المنزل · رواه أبو داود (5095) والترمذي (3426)</p></div>
+  </div><button class="btn pri" data-close style="width:100%">Have a good day</button>`)}
+const isFri=k=>fromKey(k).getDay()===5;
+function fridayHtml(k){if(!isFri(k))return '';return `<details class="fri"><summary><span>Jumu'ah: Surat Al-Kahf and salawat on the Prophet ﷺ</span></summary><div lang="ar" dir="rtl">
+  <p class="dt">«مَنْ قَرَأَ سُورَةَ الكَهْفِ يَوْمَ الجُمُعَةِ أَضَاءَ لَهُ مِنَ النُّورِ مَا بَيْنَ الجُمُعَتَيْنِ»</p><p class="dm">رواه الحاكم والبيهقي، وصححه الألباني</p>
+  <p class="dt">«إِنَّ مِنْ أَفْضَلِ أَيَّامِكُمْ يَوْمَ الجُمُعَةِ... فَأَكْثِرُوا عَلَيَّ مِنَ الصَّلَاةِ فِيهِ»</p><p class="dm">رواه أبو داود (1047)</p>
+  <p class="dt">«الْبَسُوا مِنْ ثِيَابِكُمُ الْبَيَاضَ فَإِنَّهَا مِنْ خَيْرِ ثِيَابِكُمْ»</p><p class="dm">رواه أبو داود (4061) والترمذي (994)</p></div></details>`}
+/* adhkar counter */
+const dhCount=t=>/مائة/.test(t)?100:/عشر/.test(t)?10:/سبع/.test(t)?7:/ثلاث/.test(t)?3:1;
+const dhC=i=>{const c=ST.dhc;return c&&c.d===dkey()?c.c[i]||0:0};
 const dhikrToday=()=>{const n=Math.floor(fromKey(dkey())/864e5+0.5),L=ADHKAR.length,b=(((n*3)%L)+L)%L;return [0,1,2].map(i=>ADHKAR[(b+i)%L])};let dhIdx=0,dhDay='';
 function vToday(){
   const now=new Date(),today=dkey(),tomorrow=dkey(nextWork(now)),NX=nxWord(tomorrow),NXC=nxCap(tomorrow);
@@ -1138,14 +1183,16 @@ function vToday(){
   const o=p&&p.outfits[p.sel]||p&&p.outfits[0];
   const showAsk=dayView==='tomorrow';
   const morn=w?(w.src==='live'?w.aM:w.t):null,cold=w&&morn<=10;
-  const wxHtml=w?`<div class="t">${skyIcon(sky(w.code))}${w.src==='live'?w.max+'°<span class="lo">/'+w.min+'°</span>':w.t+'°'}${cold?`<span class="chip">❄ Cold morning, ${morn}°</span>`:''}</div><div class="d"><strong>${esc(w.txt)}</strong>${w.src==='live'?` · ${w.aM}° at ${fmtH(S.morningHour)} (feels ${w.tM}°), ${w.aE}° at ${fmtH(S.leaveHour)} (feels ${w.tE}°)${w.rain?` · rain ${w.rain}%`:''}${w.wind>=30?` · windy ${w.wind} km/h`:''}`:' · entered by hand'}<div class="wxl"><span class="pl">${w.src==='live'?esc(S.place.name):''}</span><button class="btn sm ghost" id="wx-edit" aria-label="${w.src==='live'?'Override the weather':'Change the weather'}">✎ ${w.src==='live'?'Edit':'Change'}</button>${w.src==='live'?`<button class="btn sm ghost" id="wx-wet" aria-label="It\'s raining" aria-pressed="${!!(ST.wet||{})[k]}">${(ST.wet||{})[k]?'☔ Raining ✕':'☔ Raining?'}</button>`:''}</div></div>`
+  const wxHtml=w?`<div class="t">${skyIcon(sky(w.code))}${w.src==='live'?w.max+'°<span class="lo">/'+w.min+'°</span>':w.t+'°'}${cold?`<span class="chip">❄ Cold morning, ${morn}°</span>`:''}</div><div class="d"><strong>${esc(w.txt)}</strong>${w.src==='live'?` · ${w.aM}° at ${fmtH(S.morningHour)} (feels ${w.tM}°), ${w.aE}° at ${fmtH(S.leaveHour)} (feels ${w.tE}°)${w.rain?` · rain ${w.rain}%`:''}${w.wind>=30?` · windy ${w.wind} km/h`:''}`:' · entered by hand'}${(w.rain>=60||(ST.wet||{})[k])?'<div class="rd" lang="ar" dir="rtl">اللَّهُمَّ صَيِّبًا نَافِعًا <small>· رواه البخاري (1032)</small></div>':''}<div class="wxl"><span class="pl">${w.src==='live'?esc(S.place.name):''}</span><button class="btn sm ghost" id="wx-edit" aria-label="${w.src==='live'?'Override the weather':'Change the weather'}">✎ ${w.src==='live'?'Edit':'Change'}</button>${w.src==='live'?`<button class="btn sm ghost" id="wx-wet" aria-label="It\'s raining" aria-pressed="${!!(ST.wet||{})[k]}">${(ST.wet||{})[k]?'☔ Raining ✕':'☔ Raining?'}</button>`:''}</div></div>`
     :`<div class="d" style="grid-column:1/-1">${S.place?(wxLoading?'Loading weather…':esc(wxErr||'No forecast for this day yet.')):'Set your workplace in Settings to get the forecast.'} <button class="btn sm ghost" id="wx-edit">Enter weather</button>${S.place?'':' <a class="btn sm" href="#setup">Set workplace</a>'}</div>`;
   const dh=dhikrToday();
   el.innerHTML=`
-  <section class="dhikr" aria-label="Morning adhkar, swipe for the next"><div class="dk" lang="ar" dir="rtl">${dh.map((d,i)=>`<div><p class="dt">${esc(d[0])}</p><p class="dm">${esc(d[1])} · ${esc(d[2])} · ${i+1}/3</p></div>`).join('')}</div><div class="dots">${dh.map((_,i)=>`<button data-dh="${i}" aria-label="Dhikr ${i+1}" aria-current="${i===dhIdx}"></button>`).join('')}</div></section>
+  <section class="dhikr" aria-label="Morning adhkar, swipe for the next"><div class="dk" lang="ar" dir="rtl">${dh.map((d,i)=>{const n=dhCount(d[1]),c=dhC(i);return `<div data-dc="${i}"><p class="dt">${esc(d[0])}</p><p class="dm">${esc(d[1])} · ${esc(d[2])} <span class="cnt ${c>=n?'ok':''}" data-cnt="${i}">${c>=n?'✓':c+'/'+n}</span></p></div>`}).join('')}</div><div class="dots">${dh.map((d,i)=>`<button data-dh="${i}" aria-label="Dhikr ${i+1}" aria-current="${i===dhIdx}" class="${dhC(i)>=dhCount(d[1])?'ok':''}"></button>`).join('')}${dh.every((d,i)=>dhC(i)>=dhCount(d[1]))?'<span class="dhdone">✓ أذكار الصباح</span>':''}</div><p class="dhhint">Tap to count</p></section>
+  ${prayerHtml(k)}
   <div class="row" style="justify-content:space-between;margin-bottom:6px"><div class="seg" role="group" aria-label="Day"><button aria-pressed="${dayView==='today'}" data-day="today">Today</button><button aria-pressed="${dayView==='tomorrow'}" data-day="tomorrow">${NXC}</button></div></div>
   <section class="wx ${w?'scene sky-'+sky(w.code)+(cold?' cold':''):''}">${w?wxScene(sky(w.code),cold):''}${wxHtml}</section>
   ${w&&w.src==='live'?hourlyHtml(k):''}
+  ${fridayHtml(k)}
   ${lowClean().length?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><strong>Laundry soon:</strong> ${esc(lowClean().join(', '))}.</span><a class="btn sm" href="#laundry">Laundry</a></div>`:''}
   ${(()=>{const h=new Date().getHours(),y=dkey(prevWork(new Date())),rt=ST.rate||{};if(dayView==='today'&&ST.worn[today]&&(h>=16||rt[today]))return rateCard(today,"Today's");if(dayView==='today'&&h<16&&ST.worn[y]&&!rt[y]&&daysBetween(y,today)<=3)return rateCard(y,daysBetween(y,today)===1?"Yesterday's":fromKey(y).toLocaleDateString('en-GB',{weekday:'long'})+"'s");return ''})()}
   ${w?`<section class="brief" id="brief"><div><h3>${dayView==='today'?'Your morning briefing':NXC+'\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1).filter(x=>x!=='Have a good day.').join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
@@ -1173,7 +1220,10 @@ function vToday(){
   {const dk=el.querySelector('.dk'),dots=[...el.querySelectorAll('[data-dh]')];if(dhDay!==today){dhDay=today;dhIdx=0}
    const go=(i,sm)=>dk.scrollTo({left:-i*dk.clientWidth*(getComputedStyle(dk).direction==='rtl'?1:-1),behavior:sm?'smooth':'auto'});
    const fitH=()=>{const c=dk.children[dhIdx];if(c)dk.style.height=c.scrollHeight+'px'};const mark=()=>{dhIdx=Math.min(2,Math.round(Math.abs(dk.scrollLeft)/Math.max(1,dk.clientWidth)));dots.forEach((d,i)=>d.setAttribute('aria-current',i===dhIdx));fitH()};requestAnimationFrame(fitH);document.fonts&&document.fonts.ready.then(fitH);
-   if(dhIdx)go(dhIdx,false);dk.addEventListener('scroll',mark,{passive:true});dots.forEach(d=>d.onclick=()=>go(+d.dataset.dh,true))}
+   if(dhIdx)go(dhIdx,false);dk.addEventListener('scroll',mark,{passive:true});dots.forEach(d=>d.onclick=()=>go(+d.dataset.dh,true));
+   dk.querySelectorAll('[data-dc]').forEach(c=>c.onclick=()=>{const i=+c.dataset.dc,n=dhCount(dh[i][1]);if(!ST.dhc||ST.dhc.d!==dkey())ST.dhc={d:dkey(),c:[0,0,0]};if(ST.dhc.c[i]>=n)return;
+     ST.dhc.c[i]++;saveST();const b=c.querySelector('.cnt'),done=ST.dhc.c[i]>=n;b.textContent=done?'✓':ST.dhc.c[i]+'/'+n;b.classList.toggle('ok',done);try{navigator.vibrate&&navigator.vibrate(done?[30,60,30]:10)}catch{}
+     if(done){dots[i].classList.add('ok');const all=dh.every((d,j)=>ST.dhc.c[j]>=dhCount(d[1]));if(all)setTimeout(render,500);else if(i<2)setTimeout(()=>go(i+1,true),500)}})}
   el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{dayView=b.dataset.day;render()});
   el.querySelectorAll('[data-imp]').forEach(b=>b.onclick=()=>{if(p)p.locked=false;if(b.dataset.imp==='1')ST.important[k]=true;else delete ST.important[k];saveST();render()});
   el.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{const ns=+b.dataset.sel;if(p.sel===0&&ns!==0&&p.outfits[0])pairLearn(Object.values(p.outfits[0].ids),-.05);p.sel=ns;saveST();render()});
@@ -1192,7 +1242,7 @@ function vToday(){
   const ul=$('#unlock');ul&&(ul.onclick=()=>{p.locked=false;saveST();render()});
   const wr=$('#wear');wr&&dayView==='tomorrow'&&(wr.onclick=()=>{p.locked=true;saveST();toast('Saved for '+NX);render()});
   wr&&dayView==='today'&&(wr.onclick=()=>{const ids=Object.values(o.ids).filter(Boolean);applyWear(k,ids);ST.worn[k].outfit=p.sel;saveST();
-    const nd=ids.map(byId).filter(i=>i&&i.dirty).map(i=>i.name);toast(nd.length?'Have a good day. Now in the laundry: '+nd.join(', '):'Have a good day. Wears logged.');render()});
+    const nd=ids.map(byId).filter(i=>i&&i.dirty).map(i=>i.name);toast(nd.length?'Wears logged. Now in the laundry: '+nd.join(', '):'Wears logged.');render();if(S.dua!==false)duaSheet()});
   const uw=$('#unwear');uw&&(uw.onclick=()=>{undoWear(k);if(p&&p.outfits[p.sel]&&p.outfits[p.sel].kind==='own'){p.outfits.splice(p.sel,1);p.sel=0;saveST()}render()});
   el.querySelectorAll('.fit').forEach(layoutFit);
   el.querySelectorAll('[data-swap]').forEach(b=>{if(!b.dataset.swap)return;b.onclick=()=>{
@@ -1434,8 +1484,12 @@ function vSetup(){
   <details class="more"><summary>Notifications</summary><label class="sw2"><input type="checkbox" id="rem" ${S.remind?'checked':''}> Notify me at leave time and in the evening</label></details>
   <details class="more"><summary>Backup file and data</summary><div class="row"><button class="btn sm" id="exp">Save a backup file</button><button class="btn sm" id="impb">Restore from backup</button></div>
     <div class="row">${items.some(i=>i.sample)?'<button class="btn sm" id="rms">Remove sample items</button>':'<button class="btn sm" id="ads">Add sample items</button>'}<button class="btn sm ghost" id="wipe">Delete everything</button></div></details>
+  <details class="more"><summary>Islamic</summary><label class="sw2"><input type="checkbox" id="s-dua" ${S.dua!==false?'checked':''}> Show the du'a for dressing and leaving after "Wearing this"</label>
+    <label class="f">Hijri date correction<select id="s-hij"><option value="-1" ${S.hijriAdj===-1?'selected':''}>One day earlier</option><option value="0" ${!S.hijriAdj?'selected':''}>As calculated</option><option value="1" ${S.hijriAdj===1?'selected':''}>One day later</option></select></label>
+    <p class="small muted">Prayer times use the Moroccan method (Fajr 19°, Isha 17°) and match the Ministry of Habous to about a minute.</p></details>
   <details class="more"><summary>Look</summary><label class="sw2"><input type="checkbox" id="s-classic" ${S.classic?'checked':''}> Classic look (the bigger design from before)</label></details>
   <p class="muted small" style="margin-top:14px">App version ${APPV}</p>`;
+  $('#s-dua').onchange=e=>{S.dua=e.target.checked;saveS()};$('#s-hij').onchange=e=>{S.hijriAdj=+e.target.value;saveS()};
   $('#s-classic').onchange=e=>{S.classic=e.target.checked;saveS();document.getElementById('premium').disabled=S.classic;render()};
   $('#cp-url').onclick=async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);toast('Copied: '+u)}catch{toast(u)}};
   $('#alarm-done').onchange=e=>{S.alarmDone=e.target.checked;saveS();render()};
