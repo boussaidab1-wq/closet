@@ -698,7 +698,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 premium-6';
+const APPV='2026-12-25 premium-7';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -1009,7 +1009,7 @@ async function layoutFit(fit){
   ups.forEach((b,j)=>{b.style.flex='none';b.style.maxWidth='none';b.style.width=(topH*asp[j])+'px'});
   up.style.gap=hg+'px';up.style.height=topH+'px';
   // trousers ~1.45x the top, shoes beside them at the hem, to scale
-  const trH=topH*1.45,shH=trH*.37,bp=lo.querySelector('.pc'),sp=ft.querySelector('.pc');
+  const trH=topH*1.45,shH=trH*.5,bp=lo.querySelector('.pc'),sp=ft.querySelector('.pc');
   const shoeImg=sp&&sp.querySelector('img'),land=shoeImg&&shoeImg.naturalWidth>shoeImg.naturalHeight*1.2;
   lr.style.height=trH+'px';lr.style.gap=W*.05+'px';
   lo.style.height=trH+'px';lo.style.width='auto';if(bp){bp.style.flex='none';bp.style.maxWidth='none';bp.style.width=(trH*ar(lo))+'px'}
