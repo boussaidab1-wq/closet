@@ -312,7 +312,7 @@ dialog{border-radius:22px}
 .fit{width:100%}
 .fit .up{justify-content:center}
 .fit .up .pc{max-width:none}
-.why{display:none}
+.why{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fitnames{margin-top:5px}
 .rems{display:grid;gap:6px;margin-top:10px}
 .note.slim{padding:5px 6px 5px 12px;font-size:12px;flex-wrap:nowrap!important;border-radius:99px}.note.slim span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.note.slim .btn{flex:none}
@@ -584,6 +584,32 @@ function aiTerms(parts){/* style coherence and taste match for one candidate out
   const T=ST.taste&&ST.tasteN>=2?ST.taste:null;
   return {coh:s/n,taste:T?dot(outfitVec(parts.map(p=>p.it.id)),T):null}}
 
+/* ---------- colour pairs: every pair scored, neutrals included ---------- */
+const CG={White:'white',Cream:'white','Light grey':'grey',Grey:'grey',Charcoal:'charcoal',Black:'black',Navy:'navy',Denim:'denim','Light blue':'lblue',Beige:'tan',Khaki:'tan',Taupe:'tan',Camel:'tan',Brown:'brown','Dark brown':'brown',Cognac:'brown',Olive:'olive','Dark green':'green',Green:'green',Burgundy:'burgundy'};
+const cg=hex=>CG[colourName(hex)]||colourName(hex).toLowerCase();
+const NEUT=new Set(['white','grey','charcoal','black','navy','denim','tan','brown','olive']);
+const PAIRS={'grey|navy':.8,'charcoal|navy':.5,'navy|tan':.9,'brown|navy':.6,'black|navy':-.5,'denim|navy':-.2,'navy|olive':.3,'lblue|navy':.7,'burgundy|navy':.5,'green|navy':.2,
+ 'black|grey':.5,'black|charcoal':.3,'black|tan':.2,'black|brown':-.6,'black|denim':.4,'black|olive':.2,'black|burgundy':.3,
+ 'charcoal|grey':.2,'charcoal|tan':.3,'brown|charcoal':.3,'charcoal|lblue':.6,'burgundy|charcoal':.5,
+ 'grey|tan':.4,'brown|grey':.4,'denim|grey':.5,'grey|lblue':.6,'grey|olive':.4,'burgundy|grey':.6,'green|grey':.4,
+ 'brown|tan':.5,'brown|olive':.5,'brown|denim':.6,'brown|lblue':.7,'brown|green':.4,'brown|burgundy':.2,
+ 'denim|tan':.6,'lblue|tan':.6,'olive|tan':.5,'burgundy|tan':.5,'green|tan':.5,'denim|olive':.4,'denim|lblue':.3,'burgundy|denim':.4,'lblue|olive':.3};
+function pairCol(a,b){const x=cg(a),y=cg(b);if(x===y)return x==='white'?.2:-.1;const k=x<y?x+'|'+y:y+'|'+x;if(k in PAIRS)return PAIRS[k];
+  if(x==='white'||y==='white')return .5;const nx=NEUT.has(x),ny=NEUT.has(y);if(nx&&ny)return .1;if(nx||ny)return .3;
+  let d=Math.abs(hsl(a).h-hsl(b).h);d=Math.min(d,360-d);return d<35?.4:d>150?.1:-.4}
+/* which pairs are seen together: each upper piece with the trousers, the shirt collar with the knit, the jacket over the top, the shoes with trousers and jacket */
+function pairList(P){const L=[];const up=[P.top,P.layer,P.outer].filter(Boolean);
+  if(P.bottom)for(const u of up)L.push([u,P.bottom,1]);if(P.top&&P.layer)L.push([P.top,P.layer,.6]);if(P.outer){const v=P.layer||P.top;if(v)L.push([P.outer,v,.8])}
+  if(P.shoes){if(P.bottom)L.push([P.shoes,P.bottom,.8]);if(P.outer)L.push([P.shoes,P.outer,.4])}return L}
+function colourPairs(P){const L=pairList(P);if(!L.length)return {v:0,best:null};let s=0,w=0,best=null;
+  for(const [a,b,wt] of L){const v=pairCol(a.color,b.color);s+=v*wt;w+=wt;if(wt>=.8&&a.type!=='shoes'&&(!best||v>best.v))best={v,a,b}}return {v:s/w,best}}
+/* learned pairs: items you wear or rate well together */
+const pk=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+function pairLearn(ids,d){ids=[...new Set(ids.filter(Boolean))];if(ids.length<2||!d)return;ST.pairs=ST.pairs||{};
+  for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){const k=pk(ids[i],ids[j]),v=Math.max(-3,Math.min(3,(ST.pairs[k]||0)+d));if(Math.abs(v)<.01)delete ST.pairs[k];else ST.pairs[k]=Math.round(v*100)/100}}
+function pairLearnOne(id,others,d){ST.pairs=ST.pairs||{};for(const o of others)if(o&&o!==id){const k=pk(id,o),v=Math.max(-3,Math.min(3,(ST.pairs[k]||0)+d));if(Math.abs(v)<.01)delete ST.pairs[k];else ST.pairs[k]=Math.round(v*100)/100}}
+function pairMemory(ids){const P=ST.pairs||{};ids=ids.filter(Boolean);let s=0;for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++)s+=P[pk(ids[i],ids[j])]||0;return Math.max(-1.5,Math.min(1.5,s*.15))}
+
 /* ---------- outfit engine ---------- */
 const clean=t=>items.filter(i=>(t==='top'?i.type==='top'||i.type==='layer':i.type===t)&&!i.dirty);
 function needs(w){const t=(w?w.t:15)-(S.warmBias||0),rain=w?w.rain:0;
@@ -603,25 +629,35 @@ function itemScore(it,role,n,form,seed){
   if(S.pal&&(role==='top'||role==='layer'))s+=palFit(it.color)*.4;
   if(n.rain&&(role==='bottom'||role==='shoes')){const L=hsl(it.color).l;if(L>.55)s-=role==='bottom'?3.5:2;else if(L>.4)s-=role==='bottom'?1.2:.6;else s+=.4}/* rain: dark bottoms and shoes hide splashes */
   return s}
+function recentPairs(dateKey){const recent=new Set();for(const [d,w] of Object.entries(ST.worn)){const g=daysBetween(d,dateKey);if(g>0&&g<=7&&w.ids){const ws=w.ids.map(byId).filter(Boolean);for(const a of ws)if(a.type==='top')for(const b of ws)if(b.type==='bottom')recent.add(a.id+'|'+b.id)}}return recent}
+/* score one whole outfit; t,b,sh,l,o are {it,s} or null */
+function scoreCombo(t,b,sh,l,o,recent){
+  const parts=[t,b,sh,l,o].filter(Boolean);
+  let top=t.it,lay=l&&l.it;if(lay&&(lay.warmth<top.warmth||(lay.warmth===top.warmth&&/shirt|chemise|oxford/i.test(lay.name)&&!/shirt|chemise|oxford/i.test(top.name)))){const x=top;top=lay;lay=x}/* shirt underneath, knit on top */
+  const P={top,layer:lay,bottom:b.it,shoes:sh&&sh.it,outer:o&&o.it};
+  let sc=parts.reduce((a,p)=>a+p.s,0);
+  const clothes=parts.filter(p=>p.it.type!=='shoes').map(p=>p.it);
+  const chrom=clothes.some(i=>colsOf(i).some((c,k)=>(k===0||c.p>=.18)&&!isNeutral(c.h)));
+  sc+=1.6*(chrom?harmonyItems(clothes):.5);/* all-neutral outfits no longer win by default */
+  sc+=1.5*colourPairs(P).v;
+  const vis=lay||top,tl=hsl(vis.color).l,bl=hsl(b.it.color).l;
+  if(Math.abs(tl-bl)<.07&&colourName(vis.color)===colourName(b.it.color))sc-=.6;else if(Math.abs(tl-bl)<.08)sc-=.4;else if(Math.abs(tl-bl)>.25)sc+=.2;/* light against dark */
+  if(recent&&recent.has(t.it.id+'|'+b.it.id))sc-=1.6;
+  sc+=styleRules(t.it,b.it,sh&&sh.it,l&&l.it,o&&o.it);
+  if(lay&&lay.warmth===0&&top.warmth===0)sc-=2.5;/* two thin shirts on top of each other */
+  const ids={top:top.id,bottom:b.it.id,shoes:sh&&sh.it.id,layer:lay&&lay.id,outer:o&&o.it.id};
+  sc+=pairMemory(Object.values(ids));
+  return {sc,ai:aiTerms(parts),ids}}
 function build(dateKey,form,seed,n,avoidTop,avoidSet){
   const pick=(role,k)=>clean(role).map(it=>({it,s:itemScore(it,role,n,form,seed)-(avoidSet&&avoidSet.has(it.id)?.8:0)})).sort((a,b)=>b.s-a.s).slice(0,k);
-  const tops=pick('top',8).filter(x=>!avoidTop||x.it.id!==avoidTop),bots=pick('bottom',8),shoes=pick('shoes',5);
-  const layers=n.layer?pick('layer',5):[],outers=n.outer?pick('outer',5):[];
+  const tops=pick('top',8).filter(x=>!avoidTop||x.it.id!==avoidTop),bots=pick('bottom',8),shoes=pick('shoes',4);
+  const layers=n.layer?pick('layer',3):[],outers=n.outer?pick('outer',3):[];
   if(!tops.length||!bots.length)return null;
-  const recent=new Set();for(const [d,w] of Object.entries(ST.worn)){const g=daysBetween(d,dateKey);if(g>0&&g<=7&&w.ids){const ws=w.ids.map(byId).filter(Boolean);for(const a of ws)if(a.type==='top')for(const b of ws)if(b.type==='bottom')recent.add(a.id+'|'+b.id)}}
+  const recent=recentPairs(dateKey);
   const cands=[];
-  for(const t of tops)for(const b of bots)for(const sh of (shoes.length?shoes:[null])){
-    const l=layers[0]&&t.it.type!=='layer'?layers.reduce((a,x)=>{const v=x.s+harmonyItems([t.it,b.it,x.it]);return v>a.v?{x,v}:a},{x:null,v:-1e9}).x:null;
-    const o=outers[0]?outers.reduce((a,x)=>{const v=x.s+harmonyItems([t.it,b.it,x.it]);return v>a.v?{x,v}:a},{x:null,v:-1e9}).x:null;
-    const parts=[t,b,sh,l,o].filter(Boolean);
-    let sc=parts.reduce((a,p)=>a+p.s,0)+1.6*harmonyItems(parts.filter(p=>p.it.type!=='shoes').map(p=>p.it));
-    const tl=hsl(t.it.color).l,bl=hsl(b.it.color).l;if(Math.abs(tl-bl)<.07&&colourName(t.it.color)===colourName(b.it.color))sc-=.6;
-    if(recent.has(t.it.id+'|'+b.it.id))sc-=1.6;
-    sc+=styleRules(t.it,b.it,sh&&sh.it,l&&l.it,o&&o.it);
-    let top=t.it,lay=l&&l.it;if(lay&&(lay.warmth<top.warmth||(lay.warmth===top.warmth&&/shirt|chemise|oxford/i.test(lay.name)&&!/shirt|chemise|oxford/i.test(top.name)))){const x=top;top=lay;lay=x}/* shirt underneath, knit on top */
-    if(lay&&lay.warmth===0&&top.warmth===0)sc-=2.5;/* two thin shirts on top of each other */
-    cands.push({sc,ai:aiTerms(parts),ids:{top:top.id,bottom:b.it.id,shoes:sh&&sh.it.id,layer:lay&&lay.id,outer:o&&o.it.id}});
-  }
+  for(const t of tops)for(const b of bots)for(const sh of (shoes.length?shoes:[null]))
+    for(const l of (layers.length&&t.it.type!=='layer'?layers.filter(x=>x.it.id!==t.it.id):[null]))
+      for(const o of (outers.length?outers:[null]))cands.push(scoreCombo(t,b,sh,l,o,recent));
   const z=k=>{const v=cands.map(c=>c.ai&&c.ai[k]).filter(x=>x!=null);if(v.length<3)return null;const m=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1;return x=>(x-m)/sd};
   const zc=z('coh'),zt=z('taste');
   for(const c of cands){if(!c.ai)continue;c.ai.zc=zc?zc(c.ai.coh):0;c.ai.zt=zt&&c.ai.taste!=null?zt(c.ai.taste):0;c.sc+=.6*c.ai.zc+1.1*c.ai.zt}
@@ -700,7 +736,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 hours-1';
+const APPV='2026-12-25 match-2';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -745,7 +781,11 @@ function reason(o,w){const n=needs(w);const r=[];
   const h=harmonyItems(['top','bottom','layer','outer'].map(k=>o.ids[k]).filter(Boolean).map(byId).filter(Boolean));
   {const its=['top','layer','bottom','outer'].map(k=>byId(o.ids[k])).filter(Boolean),sh=byId(o.ids.shoes),out=byId(o.ids.outer);
    const chrom=[...new Set(its.flatMap(i=>colsOf(i).filter((c,j)=>j===0||c.p>=.2).map(c=>c.h)).filter(x=>!isNeutral(x)).map(colourName))];
-   r.push(chrom.length===0?'all neutrals':chrom.length===1?`${chrom[0].toLowerCase()} as the only colour`:h>0?`${chrom.slice(0,2).join(' and ').toLowerCase()} go together`:'bold colour mix');
+   const P={top:byId(o.ids.top),layer:byId(o.ids.layer),bottom:byId(o.ids.bottom),shoes:sh,outer:out},cp=colourPairs(P);
+   if(cp.best&&cp.best.v>=.6&&cg(cp.best.a.color)!==cg(cp.best.b.color))r.push(`${cp.best.a.name.toLowerCase()} and ${cp.best.b.name.toLowerCase()} pair well`);
+   else r.push(chrom.length===0?'quiet neutrals':chrom.length===1?`${chrom[0].toLowerCase()} as the only colour`:h>0?`${chrom.slice(0,2).join(' and ').toLowerCase()} go together`:'bold colour mix');
+   if(pairMemory(Object.values(o.ids))>=.3)r.push('a mix you like wearing');
+   {const t=byId(o.ids.layer)||byId(o.ids.top);const g=t&&t.lastWorn?daysBetween(t.lastWorn,dkey()):99;if(g>=5&&g<99)r.push(`${t.name.toLowerCase()} not worn for ${g} days`)}
    if(sh&&out&&fam(sh.color)===fam(out.color)&&['brown','black'].includes(fam(sh.color)))r.push(`${fam(sh.color)} shoes match the jacket`)}
   if(S.pal){const t=byId(o.ids.layer)||byId(o.ids.top);if(t&&palFit(t.color)>.5)r.push('a colour that suits you')}
   const ai=AIWHY[Object.values(o.ids).filter(Boolean).join()];if(ai){if(ai.zt>.7)r.push('close to what you usually wear');else if(ai.zc>.7)r.push('pieces share a style')}
@@ -811,7 +851,7 @@ function shopIdeas(){const real=items.filter(i=>!i.sample),pool=real.length>=3?r
 
 /* ---------- outfit rating ---------- */
 function rateOutfit(k,v,tag){const w=ST.worn[k];if(!w||!w.ids)return;ST.rate=ST.rate||{};const old=ST.rate[k];
-  const apply=(r,sg)=>{if(!r)return;const dp=(r.v>0?.6:r.v<0?-.6:0)*sg;
+  const apply=(r,sg)=>{if(!r)return;const dp=(r.v>0?1:r.v<0?-1:0)*sg;pairLearn(w.ids,(r.v>0?.4:r.v<0?-.4:0)*sg);
     for(const id of w.ids){const it=byId(id);if(it&&dp){it.pref=Math.max(-5,Math.min(5,(it.pref||0)+dp));putItem(it)}}
     if(r.tag==='cold')S.warmBias=Math.max(-4,Math.min(4,(S.warmBias||0)+1.5*sg));if(r.tag==='warm')S.warmBias=Math.max(-4,Math.min(4,(S.warmBias||0)-1.5*sg));
     if(r.v&&S.ai&&sg>0)try{learnTaste(w.ids,r.v>0?.2:-.08)}catch{}};
@@ -858,10 +898,10 @@ function pruneWorn(){let ch=false;for(const d of Object.keys(ST.wet||{}))if(days
 /* ---------- wear tracking ---------- */
 function applyWear(k,ids){const prev={};
   for(const id of ids){const it=byId(id);if(!it)continue;prev[id]={wears:it.wears||0,lastWorn:it.lastWorn||null,dirty:!!it.dirty,pref:it.pref||0};
-    it.wears=(it.wears||0)+1;it.lastWorn=k;it.totalWears=(it.totalWears||0)+1;it.pref=Math.min(5,(it.pref||0)+.5);
+    it.wears=(it.wears||0)+1;it.lastWorn=k;it.totalWears=(it.totalWears||0)+1;it.pref=Math.min(5,(it.pref||0)+.2);
     const lim=S.limits[it.type];if(lim>0&&it.wears>=lim)it.dirty=true;putItem(it)}
-  ST.worn[k]={ids,prev,at:Date.now(),taste:ST.taste,tasteN:ST.tasteN};learnTaste(ids,.25);saveST()}
-function undoWear(k){const w=ST.worn[k];if(!w)return;if('taste' in w){ST.taste=w.taste;ST.tasteN=w.tasteN}for(const id of w.ids){const it=byId(id),p=w.prev[id];if(!it||!p)continue;Object.assign(it,p);it.totalWears=Math.max(0,(it.totalWears||1)-1);putItem(it)}delete ST.worn[k];saveST()}
+  ST.worn[k]={ids,prev,at:Date.now(),taste:ST.taste,tasteN:ST.tasteN};pairLearn(ids,.3);learnTaste(ids,.25);saveST()}
+function undoWear(k){const w=ST.worn[k];if(!w)return;pairLearn(w.ids,-.3);if('taste' in w){ST.taste=w.taste;ST.tasteN=w.tasteN}for(const id of w.ids){const it=byId(id),p=w.prev[id];if(!it||!p)continue;Object.assign(it,p);it.totalWears=Math.max(0,(it.totalWears||1)-1);putItem(it)}delete ST.worn[k];saveST()}
 function laundryAll(){const d=items.filter(i=>i.dirty||i.wears);const snap=d.map(i=>({id:i.id,wears:i.wears,dirty:i.dirty}));d.forEach(i=>{i.dirty=false;i.wears=0;putItem(i)});return snap}
 
 /* ---------- image processing ---------- */
@@ -1098,7 +1138,7 @@ function vToday(){
    if(dhIdx)go(dhIdx,false);dk.addEventListener('scroll',mark,{passive:true});dots.forEach(d=>d.onclick=()=>go(+d.dataset.dh,true))}
   el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{dayView=b.dataset.day;render()});
   el.querySelectorAll('[data-imp]').forEach(b=>b.onclick=()=>{if(p)p.locked=false;if(b.dataset.imp==='1')ST.important[k]=true;else delete ST.important[k];saveST();render()});
-  el.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{p.sel=+b.dataset.sel;saveST();render()});
+  el.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{const ns=+b.dataset.sel;if(p.sel===0&&ns!==0&&p.outfits[0])pairLearn(Object.values(p.outfits[0].ids),-.05);p.sel=ns;saveST();render()});
   if(empty){const st=el.querySelector('.stage');st.outerHTML=`<div class="empty"><h2>Add your clothes to get outfit picks.</h2><p class="muted">Add at least one top and one bottom (shoes, layers and jackets help too). Each photo gets its background removed automatically.</p><div class="row"><button class="btn pri" id="e-add">Add first item</button><button class="btn" id="e-sample">Try with a sample closet</button></div></div>`;
     $('#e-add').onclick=()=>openItem();$('#e-sample').onclick=async()=>{await addSamples();toast('Sample closet added. You can remove it in Settings.');render()}}
   const ls=$('#listen');ls&&(ls.onclick=()=>speak(briefing(k,p),'listen',k));if(speaking&&ls)ls.textContent='Stop';if(ls&&!speaking)recorded(k);
@@ -1110,7 +1150,7 @@ function vToday(){
   el.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{const k2=b.dataset.rate,old=(ST.rate||{})[k2];rateOutfit(k2,b.dataset.v?+b.dataset.v:(old&&old.v)||0,b.dataset.t||null);toast('Thanks, noted');render()});
   el.querySelectorAll('[data-rate-undo]').forEach(b=>b.onclick=()=>{rateOutfit(b.dataset.rateUndo,null,null);render()});
   const ow=$('#own');ow&&(ow.onclick=()=>openOwn(k,p));
-  const sh=$('#shuffle');sh&&(sh.onclick=()=>{ST.plan[k]=makePlan(k,(p.shuffle||0)+1);saveST();render()});
+  const sh=$('#shuffle');sh&&(sh.onclick=()=>{const m=p&&p.outfits[p.sel];if(m){const ids=Object.values(m.ids).filter(Boolean);pairLearn(ids,-.1);for(const id of ids){const it=byId(id);if(it){it.pref=Math.max(-5,(it.pref||0)-.1);putItem(it)}}}ST.plan[k]=makePlan(k,(p.shuffle||0)+1);saveST();render()});
   const ul=$('#unlock');ul&&(ul.onclick=()=>{p.locked=false;saveST();render()});
   const wr=$('#wear');wr&&dayView==='tomorrow'&&(wr.onclick=()=>{p.locked=true;saveST();toast('Saved for '+NX);render()});
   wr&&dayView==='today'&&(wr.onclick=()=>{const ids=Object.values(o.ids).filter(Boolean);applyWear(k,ids);ST.worn[k].outfit=p.sel;saveST();
@@ -1119,10 +1159,13 @@ function vToday(){
   el.querySelectorAll('.fit').forEach(layoutFit);
   el.querySelectorAll('[data-swap]').forEach(b=>{if(!b.dataset.swap)return;b.onclick=()=>{
     const role=b.dataset.swap,cur=o.ids[role];const n=needs(w);const form=/pro/.test(o.kind)?3:1.4;
-    const list=clean(role).map(it=>({it,s:itemScore(it,role,n,form,k)})).sort((a,c)=>c.s-a.s).map(x=>x.it.id);
+    const rec=recentPairs(k),cur2=id=>{const it=byId(id);return it?{it,s:0}:null};
+    const fitScore=it=>{const g={top:cur2(o.ids.top),bottom:cur2(o.ids.bottom),shoes:cur2(o.ids.shoes),layer:cur2(o.ids.layer),outer:cur2(o.ids.outer)};g[role]={it,s:itemScore(it,role,n,form,k)};
+      for(const r2 of Object.keys(g))if(r2!==role&&g[r2])g[r2].s=0;if(!g.top||!g.bottom)return g[role].s;return scoreCombo(g.top,g.bottom,g.shoes,g.layer,g.outer,rec).sc};
+    const list=clean(role).filter(it=>!Object.entries(o.ids).some(([r2,id])=>r2!==role&&id===it.id)).map(it=>({it,s:fitScore(it)})).sort((a,c)=>c.s-a.s).map(x=>x.it.id);
     if(list.length<2){toast('No other clean '+TYPES[role].label.toLowerCase()+' to swap in');return}
     const next=list[(list.indexOf(cur)+1)%list.length];o.ids[role]=next;
-    const old=byId(cur);if(old){old.pref=Math.max(-5,(old.pref||0)-.3);putItem(old)}
+    const old=byId(cur);if(old){old.pref=Math.max(-5,(old.pref||0)-.3);putItem(old);pairLearnOne(cur,Object.values(o.ids),-.2)}
     saveST();render()}});
 }
 function openOwn(k,p){const sel={top:[]};const isSel=i=>i.type==='top'?sel.top.includes(i.id):sel[i.type]===i.id;
@@ -1137,6 +1180,7 @@ function openOwn(k,p){const sel={top:[]};const isSel=i=>i.type==='top'?sel.top.i
     const tops=sel.top.map(byId).filter(Boolean).sort((a,b)=>a.warmth-b.warmth);
     if(tops[0])ids.top=tops[0].id;if(tops[1]){if(!ids.layer)ids.layer=tops[1].id;else ids.top2=tops[1].id}
     if(p)for(const o of p.outfits)for(const id of Object.values(o.ids))if(id&&!Object.values(ids).includes(id)){const it=byId(id);if(it){it.pref=Math.max(-5,(it.pref||0)-.15);putItem(it)}}
+    if(p&&p.outfits[0])pairLearn(Object.values(p.outfits[0].ids).filter(id=>id&&!Object.values(ids).includes(id)),-.1);
     if(p&&p.outfits[0])learnTaste(Object.values(p.outfits[0].ids).filter(id=>id&&!Object.values(ids).includes(id)),-.05);
     if(p){p.outfits.push({kind:'own',ids});p.sel=p.outfits.length-1}
     applyWear(k,Object.values(ids));ST.worn[k].outfit=p?p.sel:null;saveST();closeSheet();
