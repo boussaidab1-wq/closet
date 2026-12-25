@@ -325,6 +325,24 @@ dialog{border-radius:22px}
 .alts{align-items:start}
 .alt .tag{text-transform:none;letter-spacing:0;font-size:10px}
 .why{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.drop{background:radial-gradient(120% 90% at 50% 35%,light-dark(#faf9f6,#f1efea),light-dark(#e9e6e0,#dcd8d0))!important;color:#3a3833}
+.drop .msg{color:#3a3833}
+.ed-top{display:grid;grid-template-columns:42% minmax(0,1fr);gap:10px;align-items:start}
+.ed-ph{min-height:0!important;aspect-ratio:1;padding:6px!important;border-radius:16px;cursor:zoom-in;gap:4px!important}
+.ed-ph img{max-height:100%!important;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 6px #0003)}
+.ed-ph p{font-size:12px}
+.ed-side{display:grid;gap:8px}
+.ed-col{display:flex;align-items:center;gap:8px;font-size:13px}.ed-col input[type=color]{width:38px;height:34px;padding:2px;border-radius:10px;flex:none}.ed-col>span{display:grid;gap:2px}.ed-col #i-sw span{font-size:11px}
+.ed-zoom{font-size:11px}
+.ed-tools{gap:5px}.ed-tools .btn.sm{min-height:30px}
+.ed-more summary{cursor:pointer;font-size:12.5px;color:var(--mute);list-style:none}.ed-more summary::-webkit-details-marker{display:none}.ed-more summary::after{content:' ▾'}.ed-more[open] summary::after{content:' ▴'}
+.ed-more[open]{display:grid;gap:2px}
+.ed-grid{display:grid;grid-template-columns:46px minmax(0,1fr);gap:6px 8px;align-items:center;font-size:12.5px;color:var(--mute)}
+.ed-grid .opts{flex-wrap:nowrap;gap:4px}.ed-grid .opts button{min-height:28px;padding:0 8px;font-size:11.5px;flex:none}
+.ed-save{position:sticky;bottom:calc(-12px - env(safe-area-inset-bottom));background:var(--bg);padding:8px 0 calc(4px + env(safe-area-inset-bottom));margin-top:2px}.ed-save .btn{min-height:36px}.ed-save #i-save{flex:1}
+.zoom{position:fixed;inset:0;z-index:100;background:#000e;display:flex;align-items:center;justify-content:center;touch-action:none;overflow:hidden}
+.zoom img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center;transition:transform .05s;background:radial-gradient(circle,#f6f4ef,#dcd8d0);border-radius:12px;user-select:none;-webkit-user-drag:none}
+.zoom .x{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;background:#fff3;color:#fff}
 </style>
 </head>
 <body>
@@ -753,7 +771,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 ask-slim';
+const APPV='2026-12-25 edit-sheet';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -1231,17 +1249,27 @@ function openItem(it){
   draft=it?{...it}:{id:uid(),name:'',type:filter in TYPES?filter:'top',color:'#888888',warmth:1,formality:0,waterproof:false,img:null,wears:0,dirty:false,pref:0,created:Date.now(),_new:true};
   const opt=(key,arr)=>`<div class="opts" role="group" data-k="${key}">${arr.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${String(draft[key])===String(v)}">${l}</button>`).join('')}</div>`;
   sheet(`<div class="hd"><h2>${it?'Edit item':'Add item'}</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <div class="drop" id="drop">${draft.img?`<img src="${esc(draft.img)}" alt="">`:'<p><strong>Choose a photo</strong></p><p class="small muted">On your phone this can open the camera.<br>Plain background works best.</p>'}</div>
-  ${draft.img&&!draft._new?`<div class="note small" style="display:grid;gap:6px"><span><strong>Want a steamed, flat-lay photo?</strong> Copy the prompt, open the Gemini app, attach this item's photo and paste. Save the result, then tap Replace photo.</span><div class="row"><button class="btn sm dark" id="gm-copy" type="button">Copy prompt</button><label class="sw2 small"><input type="checkbox" id="keepcol"> Keep old colours when replacing</label></div></div>`:''}
-  <div class="row"><button class="btn" id="photo">${draft.img?'Replace photo':'Choose photo'}</button><label class="sw2 small"><input type="checkbox" id="keepbg" ${draft.keepBg?'checked':''}> Keep background</label>${draft.orig?'<button class="btn sm ghost" id="redo" type="button">Redo cut-out</button>':''}${draft.img?'<span class="row" style="gap:6px"><button class="btn sm ghost" id="rotl" type="button" aria-label="Rotate left">⟲ Rotate</button><button class="btn sm ghost" id="rotr" type="button" aria-label="Rotate right">Rotate ⟳</button></span>':''}</div>
-  <label class="f">Name<input type="text" id="i-name" value="${esc(draft.name)}" placeholder="e.g. White oxford shirt" maxlength="60"></label>
-  <div class="f"><span>Type</span>${opt('type',Object.entries(TYPES).map(([k,v])=>[k,v.label]))}</div>
-  <div class="f"><span>Warmth</span>${opt('warmth',WARM.map((l,i)=>[i,l]))}</div>
-  <div class="f"><span>Style</span>${opt('formality',FORM.map((l,i)=>[i,l]))}</div>
-  <div class="row"><label class="f" style="grid-template-columns:auto auto;align-items:center">Colour <input type="color" id="i-col" value="${esc(draft.color)}"></label><span class="muted small" id="i-cn">${colourName(draft.color)}</span><span id="i-sw" class="row" style="gap:4px">${swatches(draft)}</span>
-    <label class="sw2 ${draft.type==='outer'?'':'hide'}" id="wpw"><input type="checkbox" id="i-wp" ${draft.waterproof?'checked':''}> Waterproof</label></div>
-  ${it?`<div class="note small">Worn ${it.wears||0} time${it.wears===1?'':'s'} since washing${S.limits[it.type]>0?' (limit '+S.limits[it.type]+')':''}. ${it.totalWears?'Worn '+it.totalWears+' times in total.':''}</div>`:''}
-  <div class="row"><button class="btn pri" id="i-save" ${draft.img?'':'disabled'}>Save</button>
+  <div class="ed-top">
+    <div class="drop ed-ph" id="drop">${draft.img?`<img src="${esc(draft.img)}" alt="">`:'<p><strong>Choose a photo</strong></p><p class="small muted">Plain background works best.</p>'}</div>
+    <div class="ed-side">
+      <label class="f">Name<input type="text" id="i-name" value="${esc(draft.name)}" placeholder="e.g. White oxford shirt" maxlength="60"></label>
+      <div class="ed-col"><input type="color" id="i-col" value="${esc(draft.color)}" aria-label="Colour"><span><b id="i-cn">${colourName(draft.color)}</b><span id="i-sw" class="row" style="gap:4px">${swatches(draft)}</span></span></div>
+      ${it?`<p class="small muted">Worn ${it.wears||0}${S.limits[it.type]>0?'/'+S.limits[it.type]:''} since washing${it.totalWears?' · '+it.totalWears+' in total':''}</p>`:''}
+      ${draft.img?'<p class="small muted ed-zoom">Tap the photo to zoom</p>':''}
+    </div>
+  </div>
+  <div class="row ed-tools"><button class="btn sm" id="photo">${draft.img?'Replace photo':'Choose photo'}</button>${draft.img?'<span class="row" style="gap:4px"><button class="btn sm ghost" id="rotl" type="button" aria-label="Rotate left">⟲</button><button class="btn sm ghost" id="rotr" type="button" aria-label="Rotate right">⟳</button></span>':''}${draft.orig?'<button class="btn sm ghost" id="redo" type="button">Redo cut-out</button>':''}${draft.img&&!draft._new?'<button class="btn sm ghost" id="gm-copy" type="button">✨ Flat-lay</button>':''}</div>
+  <details class="ed-more"><summary>Photo options</summary>
+    <label class="sw2 small"><input type="checkbox" id="keepbg" ${draft.keepBg?'checked':''}> Keep background</label>
+    ${draft.img&&!draft._new?'<label class="sw2 small"><input type="checkbox" id="keepcol"> Keep old colours when replacing</label><p class="small muted">Flat-lay prompt: copy it, open the free Gemini app, attach this item\'s photo and paste. Save the result, then tap Replace photo.</p>':''}
+  </details>
+  <div class="ed-grid">
+    <span>Type</span>${opt('type',Object.entries(TYPES).map(([k,v])=>[k,v.label]))}
+    <span>Warmth</span>${opt('warmth',WARM.map((l,i)=>[i,l]))}
+    <span>Style</span>${opt('formality',FORM.map((l,i)=>[i,l]))}
+  </div>
+  <label class="sw2 small ${draft.type==='outer'?'':'hide'}" id="wpw"><input type="checkbox" id="i-wp" ${draft.waterproof?'checked':''}> Waterproof</label>
+  <div class="row ed-save"><button class="btn pri" id="i-save" ${draft.img?'':'disabled'}>Save</button>
   ${it?`<button class="btn" id="i-dirty">${it.dirty?'Mark clean':'Mark dirty'}</button><button class="btn ghost" id="i-del">Delete</button>`:''}</div>`);
   const sb=$('#sheet-body');
   sb.querySelectorAll('.opts').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=g.dataset.k;draft[k]=k==='type'?b.dataset.v:+b.dataset.v;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(k==='type')$('#wpw').classList.toggle('hide',draft.type!=='outer')});
@@ -1254,7 +1282,7 @@ function openItem(it){
   const rot=async dir=>{if(!draft||!draft.img)return;draft.img=await rotateURL(draft.img,dir);if(draft.orig)draft.orig=await rotateURL(draft.orig,dir);delete draft.emb;delete draft.embOf;
     $('#drop').innerHTML=`<img src="${esc(draft.img)}" alt="">`};
   const rl=$('#rotl'),rr=$('#rotr');rl&&(rl.onclick=()=>rot(-1));rr&&(rr.onclick=()=>rot(1));
-  $('#photo').onclick=()=>$('#pick').click();$('#drop').onclick=()=>!draft.img&&$('#pick').click();
+  $('#photo').onclick=()=>$('#pick').click();$('#drop').onclick=()=>{if(!draft.img)return $('#pick').click();const im=$('#drop img');if(im)zoomImg(im.src)};
   $('#i-save').onclick=async()=>{draft.name=$('#i-name').value.trim()||colourName(draft.color)+' '+TYPES[draft.type].label.toLowerCase();draft.waterproof=$('#i-wp').checked;
     const isNew=draft._new;delete draft._new;
     if(!isNew&&it&&it.type!==draft.type){const lim=S.limits[draft.type];draft.dirty=lim>0&&draft.wears>=lim}
@@ -1476,6 +1504,20 @@ $('#imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
 
 /* ----- sheet ----- */
 const dlg=$('#sheet');
+function zoomImg(src){/* full screen viewer: pinch or double-tap to zoom, drag to move, tap outside or × to close */
+  const z=document.createElement('div');z.className='zoom';z.innerHTML=`<img src="${esc(src)}" alt=""><button class="x" aria-label="Close">×</button>`;(dlg.open?dlg:document.body).append(z);
+  const im=z.querySelector('img');let sc=1,tx=0,ty=0,pts=new Map(),start=null,lastTap=0,moved=false;
+  const ap=()=>{im.style.transform=`translate(${tx}px,${ty}px) scale(${sc})`};const clamp=()=>{sc=Math.max(1,Math.min(6,sc));if(sc===1){tx=0;ty=0}};
+  const close=()=>z.remove();z.querySelector('.x').onclick=close;
+  z.addEventListener('pointerdown',e=>{if(e.target.closest('.x'))return;z.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;
+    const v=[...pts.values()];start=v.length===2?{d:Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y),sc,tx,ty}:{x:e.clientX,y:e.clientY,tx,ty}});
+  z.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});const v=[...pts.values()];
+    if(v.length===2&&start&&start.d){sc=start.sc*Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)/start.d;clamp();moved=true;ap()}
+    else if(v.length===1&&start&&start.x!=null){const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dx)+Math.abs(dy)>6)moved=true;if(sc>1){tx=start.tx+dx;ty=start.ty+dy;ap()}}});
+  const up=e=>{pts.delete(e.pointerId);if(pts.size===1){const v=[...pts.values()][0];start={x:v.x,y:v.y,tx,ty}}else if(!pts.size){
+    if(!moved){const now=Date.now();if(now-lastTap<300){if(sc>1){sc=1;tx=0;ty=0}else{sc=2.5;const r=im.getBoundingClientRect();tx=(r.left+r.width/2-e.clientX)*1.5;ty=(r.top+r.height/2-e.clientY)*1.5}ap();lastTap=0}else{lastTap=now;if(e.target===z)setTimeout(()=>{if(lastTap===now&&sc===1)close()},320)}}start=null}};
+  z.addEventListener('pointerup',up);z.addEventListener('pointercancel',up);
+  z.addEventListener('wheel',e=>{e.preventDefault();sc*=e.deltaY<0?1.15:1/1.15;clamp();ap()},{passive:false})}
 function sheet(html){$('#sheet-body').innerHTML=html;if(!dlg.open){try{dlg.showModal()}catch{dlg.setAttribute('open','')}}$('#sheet-body').querySelectorAll('[data-close]').forEach(b=>b.onclick=closeSheet)}
 function closeSheet(){try{dlg.close()}catch{dlg.removeAttribute('open')}draft=null}
 dlg.addEventListener('click',e=>{if(e.target===dlg)closeSheet()});
