@@ -279,6 +279,15 @@ dialog{border-radius:22px}
 .opts button[aria-pressed=true]{border-color:var(--ink)}
 .x{width:32px;height:32px;font-size:18px}
 .toast{border-radius:99px;padding:8px 16px;font-size:13px}
+.fit{aspect-ratio:10/11;max-height:none;width:100%;padding:3% 3% 2%;gap:1.5%}
+.fit .up{height:40%;gap:2%}
+.fit .lo{height:38%}
+.fit .ft{height:18%}
+.fit .up .pc{max-width:48%}
+.fit .lo .pc{max-width:56%}.fit .ft .pc{max-width:46%}
+.board{padding:6px}
+.wd{grid-template-columns:1.6fr 1fr 1fr .8fr;gap:0 8px}.wd dt{white-space:nowrap}
+.wd dd{font-size:12px;line-height:1.25}
 </style>
 </head>
 <body>
@@ -662,7 +671,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 premium-1';
+const APPV='2026-12-25 premium-2';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
