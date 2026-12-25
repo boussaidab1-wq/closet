@@ -671,7 +671,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 premium-2';
+const APPV='2026-12-25 premium-3';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -966,6 +966,19 @@ function render(){badge();$('#today-date').textContent=((S.name||'').trim()?'Hi 
   ({today:vToday,closet:vCloset,laundry:vLaundry,history:vHistory,setup:vSetup})[route]();window.scrollTo&&route!=='today'&&0}
 
 /* ----- Today ----- */
+// size the rows like real life: trousers about 1.45x the top's height, shoes in scale, no empty bands
+async function layoutFit(fit){
+  const imgs=[...fit.querySelectorAll('img')];await Promise.all(imgs.map(i=>i.complete?0:new Promise(r=>{i.addEventListener('load',r,{once:true});i.addEventListener('error',r,{once:true})})));
+  if(!fit.isConnected)return;const W=fit.clientWidth;if(!W)return;
+  const up=fit.querySelector('.up'),lo=fit.querySelector('.lo'),ft=fit.querySelector('.ft');
+  const pad=W*.035,gap=W*.02,H0=W*.5;up.style.height=H0+'px';
+  let topH=0;up.querySelectorAll('img').forEach(i=>{if(!i.naturalWidth)return;const bw=i.parentNode.clientWidth;topH=Math.max(topH,Math.min(H0,bw*i.naturalHeight/i.naturalWidth))});
+  if(!topH)topH=W*.34;
+  const trH=Math.min(topH*1.45,W*.9),shH=Math.max(trH*.3,W*.14);
+  up.style.height=topH+'px';lo.style.height=trH+'px';ft.style.height=shH+'px';
+  fit.style.aspectRatio='auto';fit.style.gap=gap+'px';fit.style.padding=pad+'px';fit.style.height=(pad*2+topH+trH+shH+gap*2)+'px';
+  ft.querySelectorAll('img.rot').forEach(i=>{const b=i.parentNode;b.style.setProperty('--sh',b.clientHeight+'px');b.style.setProperty('--sw2',b.clientWidth+'px')});
+}
 const pieceHtml=(role,id,swap)=>{const it=byId(id);if(!it)return'';const im=role==='shoes'?`<img src="${esc(it.img)}" alt="" onload="if(this.naturalWidth>this.naturalHeight*1.2){const b=this.parentNode;b.style.setProperty('--sh',b.clientHeight+'px');b.style.setProperty('--sw2',b.clientWidth+'px');this.classList.add('rot')}">`:`<img src="${esc(it.img)}" alt="">`;
   return `<button class="pc ${role}" data-swap="${swap?role:''}" aria-label="${esc(it.name)}${swap?', tap to swap':''}">${im}<span class="nm">${esc(it.name)}</span>${swap?'<span class="sw" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9h13l-4-4M20 15H7l4 4"/></svg></span>':''}</button>`};
 const KIND={main:['Main pick','acc'],promain:['Main pick · professional','acc'],alt:['Alternative',''],pro:['More professional','pro'],casual:['More relaxed',''],own:['What I wore','pro']};
@@ -1052,6 +1065,7 @@ function vToday(){
   wr&&dayView==='today'&&(wr.onclick=()=>{const ids=Object.values(o.ids).filter(Boolean);applyWear(k,ids);ST.worn[k].outfit=p.sel;saveST();
     const nd=ids.map(byId).filter(i=>i&&i.dirty).map(i=>i.name);toast(nd.length?'Have a good day. Now in the laundry: '+nd.join(', '):'Have a good day. Wears logged.');render()});
   const uw=$('#unwear');uw&&(uw.onclick=()=>{undoWear(k);if(p&&p.outfits[p.sel]&&p.outfits[p.sel].kind==='own'){p.outfits.splice(p.sel,1);p.sel=0;saveST()}render()});
+  el.querySelectorAll('.fit').forEach(layoutFit);
   el.querySelectorAll('[data-swap]').forEach(b=>{if(!b.dataset.swap)return;b.onclick=()=>{
     const role=b.dataset.swap,cur=o.ids[role];const n=needs(w);const form=/pro/.test(o.kind)?3:1.4;
     const list=clean(role).map(it=>({it,s:itemScore(it,role,n,form,k)})).sort((a,c)=>c.s-a.s).map(x=>x.it.id);
