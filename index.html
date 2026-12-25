@@ -117,6 +117,7 @@ a.btn{color:inherit;text-decoration:none}
 .fit:not(.noouter) .pc.bottom{left:12%;width:38%;top:32%;height:50%}
 .fit:not(.noouter) .pc.shoes{left:17%;width:28%;top:80.5%;height:18%}
 .fit:not(.noouter) .pc.outer{left:50%;width:48%;top:9%;height:40%}
+.fit:not(.nolayer) .pc.top img{clip-path:inset(0 30% 74% 30% round 0 0 40% 40%)}/* shirt under a knit: only the collar shows */
 .pc.shoes img{object-position:50% 50%}
 .pc.shoes img.rot{inset:auto;left:50%;top:50%;width:var(--sh);height:var(--sw2);transform:translate(-50%,-50%) rotate(90deg)}
 .fitnames{font-size:12px;color:var(--mute);margin:6px 2px 0;line-height:1.5}
@@ -572,7 +573,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 look-3';
+const APPV='2026-12-25 look-4';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
