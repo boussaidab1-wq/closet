@@ -701,7 +701,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 premium-8';
+const APPV='2026-12-25 photo-fix';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -923,24 +923,32 @@ function straighten(c,type){/* rotate a cut-out so the item stands upright: smal
   if(!ang)return c;
   const D=Math.ceil(Math.hypot(W,H)),o=document.createElement('canvas');o.width=D;o.height=D;const x=o.getContext('2d');
   x.translate(D/2,D/2);x.rotate(ang);x.drawImage(c,-W/2,-H/2);return o}
-function enhance(c){/* auto levels (same for all channels, keeps hue), gentle midtone lift, vibrance, light sharpening; only on the item */
+function enhance(c){/* keeps the garment's own lightness: white stays white, black stays black. Gentle contrast around its mean, a little vibrance on real colours, light sharpening; only on the item */
   const W=c.width,H=c.height,x=c.getContext('2d'),im=x.getImageData(0,0,W,H),d=im.data,N=W*H,hist=new Uint32Array(256);let n=0;
   for(let i=0;i<N;i++){const j=i*4;if(d[j+3]>200){hist[(d[j]*.299+d[j+1]*.587+d[j+2]*.114)|0]++;n++}}
   if(n<200)return false;
-  let lo=0,hi=255,a=0;const cut=n*.005;while(lo<254&&(a+=hist[lo])<cut)lo++;a=0;while(hi>1&&(a+=hist[hi])<cut)hi--;
-  if(hi-lo<40)return false;
-  let sc=Math.min(1.6,255/(hi-lo));let mean=0;for(let v=0;v<256;v++)mean+=hist[v]*v;mean/=n;
-  const mid=Math.min(1,Math.max(0,((mean-lo)*sc)/255)),gam=mid<.3?.82:mid<.42?.9:1;/* lift dark garments so their colour shows */
-  const lut=new Uint8ClampedArray(256);for(let v=0;v<256;v++){const t=Math.min(1,Math.max(0,(v-lo)*sc/255));lut[v]=255*Math.pow(t,gam)}
-  const blur=new Float32Array(N*3);
+  let mean=0;for(let v=0;v<256;v++)mean+=hist[v]*v;mean/=n;
+  let lo=0,hi=255,a=0;const cut=n*.01;while(lo<254&&(a+=hist[lo])<cut)lo++;a=0;while(hi>1&&(a+=hist[hi])<cut)hi--;
+  const sc=hi-lo<30?1.12:hi-lo<80?1.08:1.04;/* flat pictures get a touch more depth, never a levels stretch */
+  const lut=new Uint8ClampedArray(256);for(let v=0;v<256;v++)lut[v]=mean+(v-mean)*sc;
   for(let i=0;i<N;i++){const j=i*4;if(d[j+3]<8)continue;let r=lut[d[j]],g=lut[d[j+1]],b=lut[d[j+2]];
-    const mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx?(mx-mn)/mx:0,k=.28*(1-sat),avg=(r+g+b)/3;/* vibrance: dull colours get more */
-    r+= (r-avg)*k;g+=(g-avg)*k;b+=(b-avg)*k;d[j]=r;d[j+1]=g;d[j+2]=b}
+    const mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx?(mx-mn)/mx:0;if(sat>.12){const k=.15*(1-sat),avg=(r+g+b)/3;r+=(r-avg)*k;g+=(g-avg)*k;b+=(b-avg)*k}
+    d[j]=r;d[j+1]=g;d[j+2]=b}
   const src=new Uint8ClampedArray(d);/* unsharp mask, 3x3, amount .45 */
   for(let y=1;y<H-1;y++)for(let X=1;X<W-1;X++){const j=(y*W+X)*4;if(d[j+3]<200)continue;
-    for(let ch=0;ch<3;ch++){let s2=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)s2+=src[j+(dy*W+dx)*4+ch];d[j+ch]=src[j+ch]+(src[j+ch]-s2/9)*.45}}
+    for(let ch=0;ch<3;ch++){let s2=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)s2+=src[j+(dy*W+dx)*4+ch];d[j+ch]=src[j+ch]+(src[j+ch]-s2/9)*.35}}
   x.putImageData(im,0,0);return true}
 const swatches=it=>it.colors&&it.colors.length>1?'<span class="small muted">Also:</span>'+it.colors.slice(1).map(c=>`<span title="${esc(colourName(c.h))}" style="width:16px;height:16px;border-radius:50%;background:${esc(c.h)};border:1px solid var(--line);display:inline-block"></span><span class="small muted">${esc(colourName(c.h))}</span>`).join(''):'';
+const AUTO_NAMES=new Set(['Black','White','Grey','Charcoal','Navy','Blue','Light blue','Denim','Green','Dark green','Olive','Khaki','Beige','Brown','Dark brown','Burgundy','Red','Pink','Yellow','Mustard','Orange','Purple','Teal','Lavender','Cream','Light grey','Camel','Taupe','Cognac']);
+function autoRename(it){const m=it.name&&it.name.match(/^(.+?) (top|bottom|layer|outerwear|shoes)( \d+)?$/i);if(m&&AUTO_NAMES.has(m[1])&&it.color){const nn=colourName(it.color);if(nn!==m[1])it.name=nn+' '+m[2]+(m[3]||'')}}
+// photos enhanced before 25 Dec (enh===true) could come out greyer or lighter than the real garment
+const greyed=()=>items.filter(i=>i.enh===true&&!i.sample);
+async function fixGreyed(msg){const list=greyed().filter(i=>i.orig);let n=0,fail=0;
+  for(const it of list){msg(`Fixing ${++n} of ${list.length}…`);
+    try{const src=await loadImg(it.orig);const c=document.createElement('canvas');c.width=src.naturalWidth;c.height=src.naturalHeight;c.getContext('2d').drawImage(src,0,0);
+      const out=it.keepBg?await finish(c,{type:it.type}):await finish(await aiCut(c,t=>msg(`Fixing ${n} of ${list.length}: ${t}`),it.type),{straighten:true,type:it.type});
+      it.img=out.img;it.enh=out.enh||2;it.color=out.color;it.colors=out.colors;autoRename(it);delete it.emb;delete it.embOf;await putItem(it)}catch(err){console.warn(err);fail++}}
+  return {n:list.length,fail}}
 async function enhanceURL(u){const im=await loadImg(u),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);
   if(!enhance(c))return null;let url=c.toDataURL('image/webp',.9);if(!url.startsWith('data:image/webp'))url=c.toDataURL('image/png');return url}
 async function finish(src,opt={}){/* straighten, crop to the item, shrink, find its colour */
@@ -956,7 +964,7 @@ async function finish(src,opt={}){/* straighten, crop to the item, shrink, find 
   const o=document.createElement('canvas');o.width=Math.round(cw*s);o.height=Math.round(ch*s);o.getContext('2d').drawImage(c,x0,y0,cw,ch,0,0,o.width,o.height);
   const enh=S.enhance!==false&&enhance(o);const pal=palette(o);
   let url=o.toDataURL('image/webp',.9);if(!url.startsWith('data:image/webp'))url=o.toDataURL('image/png');
-  return {img:url,color:pal?mainCol(pal,opt.type):n?rgb2hex(r/n,g/n,b/n):'#888888',colors:pal||undefined,enh}}
+  return {img:url,color:pal?mainCol(pal,opt.type):n?rgb2hex(r/n,g/n,b/n):'#888888',colors:pal||undefined,enh:enh?2:false}}
 
 /* ---------- sample closet (drawn) ---------- */
 const SHAPES={
@@ -1149,9 +1157,11 @@ function vCloset(){
   const f=[['all','All'],...Object.entries(TYPES).map(([k,v])=>[k,v.label]),['dirty','In laundry']];
   const list=items.filter(i=>filter==='all'||(filter==='dirty'?i.dirty:i.type===filter)).sort((a,b)=>Object.keys(TYPES).indexOf(a.type)-Object.keys(TYPES).indexOf(b.type)||a.name.localeCompare(b.name));
   $('#view').innerHTML=`<h1 style="margin-bottom:8px">${items.length} item${items.length===1?'':'s'}</h1>
+  ${(()=>{const g=greyed(),fx=g.filter(i=>i.orig).length,nx=g.length-fx;return g.length?`<div class="note" id="grey-note" style="margin-bottom:8px;display:grid;gap:6px"><span><strong>${g.length} photo${g.length>1?'s':''} may look greyer than the real thing</strong> (a bug in the photo enhance, now fixed).${fx?` ${fx} can be fixed from the original photo.`:''}${nx?` ${nx} saved without an original ${nx>1?'are':'is'} marked "New photo?": use Replace photo on ${nx>1?'them':'it'}.`:''}</span>${fx?`<div class="row"><button class="btn sm dark" id="grey-fix">Fix ${fx} photo${fx>1?'s':''}</button><span class="small muted" id="grey-msg"></span></div>`:''}</div>`:''})()}
   <div class="chips" role="group" aria-label="Filter">${f.map(([k,l])=>`<button data-f="${k}" aria-pressed="${filter===k}">${l} <span class="muted">${k==='all'?items.length:k==='dirty'?items.filter(i=>i.dirty).length:items.filter(i=>i.type===k).length}</span></button>`).join('')}</div>
-  ${list.length?`<div class="grid">${list.map(i=>{const lim=S.limits[i.type];return `<button class="card ${i.dirty?'dirty':''}" data-id="${esc(i.id)}">${i.dirty?'<span class="flag">Dirty</span>':''}<div class="im"><img src="${esc(i.img)}" alt="" loading="lazy"></div><span class="nm">${esc(i.name)}</span><span class="meta"><span class="dot" style="background:${esc(i.color)}"></span>${FORM[i.formality]} · ${WARM[i.warmth].toLowerCase()}</span>${lim>0?`<span class="meta">Worn ${i.wears||0} of ${lim}</span><span class="bar"><i style="width:${Math.min(100,(i.wears||0)/lim*100)}%"></i></span>`:''}</button>`}).join('')}</div>`
+  ${list.length?`<div class="grid">${list.map(i=>{const lim=S.limits[i.type];return `<button class="card ${i.dirty?'dirty':''}" data-id="${esc(i.id)}">${i.dirty?'<span class="flag">Dirty</span>':i.enh===true&&!i.orig&&!i.sample?'<span class="flag">New photo?</span>':''}<div class="im"><img src="${esc(i.img)}" alt="" loading="lazy"></div><span class="nm">${esc(i.name)}</span><span class="meta"><span class="dot" style="background:${esc(i.color)}"></span>${FORM[i.formality]} · ${WARM[i.warmth].toLowerCase()}</span>${lim>0?`<span class="meta">Worn ${i.wears||0} of ${lim}</span><span class="bar"><i style="width:${Math.min(100,(i.wears||0)/lim*100)}%"></i></span>`:''}</button>`}).join('')}</div>`
     :`<div class="empty"><h2>${items.length?'Nothing here.':'Start your closet.'}</h2><p class="muted">Take one photo per item on a plain background, laid flat or on a hanger.</p><button class="btn pri" id="add2">Add item</button>${items.length?'':'<button class="btn" id="smp">Try with a sample closet</button>'}</div>`}`;
+  const gf=$('#grey-fix');gf&&(gf.onclick=async()=>{gf.disabled=true;const m=$('#grey-msg');const r=await fixGreyed(t=>m.textContent=t);toast(r.fail?`Fixed ${r.n-r.fail}, ${r.fail} could not be redone (try again with internet).`:`Fixed ${r.n} photo${r.n>1?'s':''}`);clearPlans();saveST();render()});
   document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;render()});
   document.querySelectorAll('.card').forEach(b=>b.onclick=()=>openItem(byId(b.dataset.id)));
   const a2=$('#add2');a2&&(a2.onclick=()=>openItem());const sm=$('#smp');sm&&(sm.onclick=async()=>{await addSamples();render()})}
@@ -1370,7 +1380,7 @@ function vSetup(){
   $('#enh-on').onchange=e=>{S.enhance=e.target.checked;saveS()};
   $('#enh-all').onclick=async e=>{const b=e.target,m=$('#enh-msg'),list=items.filter(i=>(!i.enh||!i.colors)&&!i.sample);if(!list.length){m.textContent='All photos and colours are up to date.';return}
     b.disabled=true;let n=0,done=0;for(const it of list){m.textContent=`Enhancing ${++n} of ${list.length}…`;await new Promise(r=>setTimeout(r));
-      try{if(!it.enh){const u=await enhanceURL(it.img);it.enh=true;if(u){it.img=u;done++;delete it.emb;delete it.embOf}}
+      try{if(!it.enh){const u=await enhanceURL(it.img);it.enh=2;if(u){it.img=u;done++;delete it.emb;delete it.embOf}}
         const im=await loadImg(it.img),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);const pal=palette(c);if(pal){it.colors=pal;it.color=mainCol(pal,it.type)}
         await putItem(it)}catch(err){console.warn(err)}}
     b.disabled=false;m.textContent=`Done. ${done} photo(s) enhanced, colours read for ${list.length} item(s).`;clearPlans();saveST();if(S.ai&&done)aiAnalyse()};
@@ -1379,7 +1389,7 @@ function vSetup(){
     for(const it of list){m&&(m.textContent=`Redoing ${++n} of ${list.length}…`);
       try{const src=await loadImg(it.orig);const c=document.createElement('canvas');c.width=src.naturalWidth;c.height=src.naturalHeight;c.getContext('2d').drawImage(src,0,0);
         const out=await finish(await aiCut(c,(t)=>{m&&(m.textContent=`Redoing ${n} of ${list.length}: ${t}`)},it.type),{straighten:true,type:it.type});
-        it.img=out.img;it.enh=out.enh;it.color=out.color;it.colors=out.colors;delete it.emb;delete it.embOf;await putItem(it)}catch(err){console.warn(err);fail++}}
+        it.img=out.img;it.enh=out.enh;it.color=out.color;it.colors=out.colors;autoRename(it);delete it.emb;delete it.embOf;await putItem(it)}catch(err){console.warn(err);fail++}}
     b.disabled=false;m&&(m.textContent=fail?`Done, ${fail} could not be redone (the cut-out tool may not have loaded).`:'Done.');aiAnalyse()};
   $('#recls').onclick=async e=>{const b=e.target,m=$('#recls-msg');if(!S.ai){S.ai=true;saveS();$('#ai-on').checked=true}
     b.disabled=true;const ch=[];try{await aiLoad();const list=items.filter(i=>!i.sample);let n=0;
@@ -1422,9 +1432,9 @@ function tick(){const now=new Date(),k=dkey(now),h=now.getHours();ST.notified[k]
 addEventListener('hashchange',nav);
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);
   if(m&&m[1]!==APPV&&sessionStorage.getItem('closet.upd')!==m[1]){sessionStorage.setItem('closet.upd',m[1]);location.replace(location.pathname+'?v='+encodeURIComponent(m[1])+location.hash)}}catch{}}
-setTimeout(checkUpdate,1500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});window.__closet={palette,colourName,harmonyItems,loadImg,hsl};
+setTimeout(checkUpdate,1500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});window.__closet={palette,colourName,harmonyItems,loadImg,hsl,enhance};
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'){armAutoBackup();await loadWeather();if(route==='today')render()}});
-(async()=>{await loadItems();if(!S.cfix3){const AU=new Set(['Black','White','Grey','Charcoal','Navy','Blue','Light blue','Denim','Green','Dark green','Olive','Khaki','Beige','Brown','Dark brown','Burgundy','Red','Pink','Yellow','Mustard','Orange','Purple','Teal','Lavender','Cream','Light grey','Camel','Taupe','Cognac']);
+(async()=>{await loadItems();if(!S.cfix3){const AU=AUTO_NAMES;
   for(const it of items){const m=it.name&&it.name.match(/^(.+?) (top|bottom|layer|outerwear|shoes)( \d+)?$/i);if(!m||!AU.has(m[1])||!it.color)continue;const nn=colourName(it.color);if(nn!==m[1]){it.name=nn+' '+m[2]+(m[3]||'');await putItem(it)}}
   S.cfix3=1;saveS()}if(!S.cfix2){const auto=new Set(['Black','White','Grey','Charcoal','Navy','Blue','Light blue','Denim','Green','Dark green','Olive','Khaki','Beige','Brown','Dark brown','Burgundy','Red','Pink','Yellow','Mustard','Orange','Purple','Teal','Lavender','Cream','Light grey','Camel','Taupe','Cognac']);
   for(const it of items){if(it.sample)continue;try{const im=await loadImg(it.img),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);const pal=palette(c);if(pal){it.colors=pal;it.color=mainCol(pal,it.type)}
