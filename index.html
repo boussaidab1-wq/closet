@@ -291,7 +291,6 @@ dialog{border-radius:22px}
 .board{padding:6px}
 .wd{grid-template-columns:1.6fr 1fr 1fr .8fr;gap:0 8px}.wd dt{white-space:nowrap}
 .wd dd{font-size:12px;line-height:1.25}
-.hr>div{width:54px}
 .wx .t{font-size:46px;flex-wrap:wrap;gap:8px}
 .wx .t .chip{font-family:Inter,system-ui,sans-serif;font-size:10.5px;letter-spacing:0;line-height:1.5;margin:0;align-self:center}
 .wx.scene{min-height:0;padding:9px 12px 7px}
@@ -299,7 +298,7 @@ dialog{border-radius:22px}
 .wxl{display:flex;align-items:center;gap:6px;margin-top:5px}.wxl .pl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
 .wxl .btn.sm{min-height:26px;padding:0 9px;font-size:11.5px;flex:none}
 .wx.scene .btn.ghost[aria-pressed=true]{background:#fff;color:#1d4f86}
-.hourly{padding:2px 0 4px}.hourly svg text{font-size:13px}.hr small{display:none}
+.hourly{padding:2px 0 4px}.hourly svg text{font-size:12px}.hr .hi{width:20px;height:20px}.hr b{font-size:10.5px}.hr b.lv{padding:0 4px}.hr small{display:none}
 .wdx{margin:4px 12px 0;border-top:1px solid #ffffff33;padding-top:4px;font-size:11.5px}
 .wdx summary{list-style:none;cursor:pointer;display:flex;gap:6px;align-items:center;min-height:24px;opacity:.95}.wdx summary::-webkit-details-marker{display:none}
 .wdx summary span{margin-left:auto;font-weight:600;opacity:.85}.wdx summary span::after{content:' ▾'}.wdx[open] summary span::after{content:' ▴'}
@@ -525,7 +524,7 @@ const DIRS=['North','Northeast','East','Southeast','South','Southwest','West','N
 function hourlyHtml(k){const d=WX&&WX.days&&WX.days[k];if(!d)return '';const now=new Date(),isT=k===dkey();
   const nh=now.getHours(),h0=isT?Math.min(nh,S.morningHour):Math.max(0,S.morningHour-1),h1=Math.min(23,Math.max(h0+11,S.leaveHour+1));
   const hs=[];for(let h=h0;h<=h1;h++)if(d.hours[h])hs.push(h);if(hs.length<3)return '';
-  const T=hs.map(h=>Math.round(d.hours[h].temp)),lo=Math.min(...T),hi=Math.max(...T),cw=54,W=hs.length*cw,Y=t=>44-(hi===lo?.5:(t-lo)/(hi-lo))*24;
+  const T=hs.map(h=>Math.round(d.hours[h].temp)),lo=Math.min(...T),hi=Math.max(...T),cw=Math.max(26,Math.floor((Math.min(innerWidth,1100)-38)/hs.length)),W=hs.length*cw,Y=t=>44-(hi===lo?.5:(t-lo)/(hi-lo))*24;
   const pts=hs.map((h,i)=>[i*cw+cw/2,Y(T[i])]);let path=`M0 ${pts[0][1]} L${pts[0][0]} ${pts[0][1]}`;
   for(let i=0;i<pts.length-1;i++){const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2;path+=` C${p1[0]+(p2[0]-p0[0])/6} ${p1[1]+(p2[1]-p0[1])/6} ${p2[0]-(p3[0]-p1[0])/6} ${p2[1]-(p3[1]-p1[1])/6} ${p2[0]} ${p2[1]}`}
   path+=` L${W} ${pts[pts.length-1][1]}`;
@@ -535,7 +534,7 @@ function hourlyHtml(k){const d=WX&&WX.days&&WX.days[k];if(!d)return '';const now
   const det=[cur.ws!=null?['Wind',`${DIRS[Math.round((cur.wd||0)/45)%8]} ${Math.round(cur.ws)} km/h`]:null,cur.hum!=null?['Humidity',Math.round(cur.hum)+'%']:null,['Real feel',Math.round(cur.feel)+'°'],
     cur.uv!=null?['UV',Math.round(isT?cur.uv:(d.uv??cur.uv))]:null,['Chance of rain',rain+'%'],d.rise?['Sunrise',tm(d.rise)]:null,d.set?['Sunset',tm(d.set)]:null].filter(Boolean);
   return `<section class="hourly" aria-label="Hourly forecast"><div class="hs"><div style="width:${W}px"><svg width="${W}" height="52" viewBox="0 0 ${W} 52" aria-hidden="true"><path d="${path}" fill="none" stroke="#d7f53b" stroke-width="3" stroke-linecap="round"/>${pts.map((p,i)=>`<text x="${p[0]}" y="${p[1]-9}" text-anchor="middle">${T[i]}°</text>`).join('')}${isT&&hs.indexOf(nh)>=0?`<circle cx="${pts[hs.indexOf(nh)][0]}" cy="${pts[hs.indexOf(nh)][1]}" r="4" fill="#fff"/>`:''}</svg>
-    <div class="hr">${hs.map((h,i)=>`<div>${ic(h)}<small>${d.hours[h].ws!=null?Math.round(d.hours[h].ws)+' km/h':''}</small><b ${h===S.morningHour?'class="lv"':''}>${isT&&h===nh?'Now':pad(h)+':00'}</b></div>`).join('')}</div></div></div>
+    <div class="hr">${hs.map((h,i)=>`<div style="width:${cw}px">${ic(h)}<small>${d.hours[h].ws!=null?Math.round(d.hours[h].ws)+' km/h':''}</small><b ${h===S.morningHour?'class="lv"':''}>${isT&&h===nh?'Now':cw<44?pad(h):pad(h)+':00'}</b></div>`).join('')}</div></div></div>
     <details class="wdx"><summary>Feels ${Math.round(cur.feel)}° · Rain ${rain}%${cur.ws!=null?' · Wind '+Math.round(cur.ws)+' km/h':''}${d.set?' · Sunset '+tm(d.set):''}<span>Details</span></summary><dl class="wd">${det.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(String(b))}</dd></div>`).join('')}</dl></details></section>`}
 
 /* ---------- on-device AI (CLIP image embeddings) ---------- */
@@ -701,7 +700,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 photo-fix';
+const APPV='2026-12-25 hours-1';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
