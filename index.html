@@ -288,6 +288,32 @@ dialog{border-radius:22px}
 .board{padding:6px}
 .wd{grid-template-columns:1.6fr 1fr 1fr .8fr;gap:0 8px}.wd dt{white-space:nowrap}
 .wd dd{font-size:12px;line-height:1.25}
+.hr>div{width:54px}
+.wx .t{font-size:46px;flex-wrap:wrap;gap:8px}
+.wx .t .chip{font-family:Inter,system-ui,sans-serif;font-size:10.5px;letter-spacing:0;line-height:1.5;margin:0;align-self:center}
+.wx.scene{min-height:0;padding:9px 12px 7px}
+.wx .d{margin-top:3px}
+.wxl{display:flex;align-items:center;gap:6px;margin-top:5px}.wxl .pl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
+.wxl .btn.sm{min-height:26px;padding:0 9px;font-size:11.5px;flex:none}
+.wx.scene .btn.ghost[aria-pressed=true]{background:#fff;color:#1d4f86}
+.hourly{padding:2px 0 4px}.hourly svg text{font-size:13px}.hr small{display:none}
+.wdx{margin:4px 12px 0;border-top:1px solid #ffffff33;padding-top:4px;font-size:11.5px}
+.wdx summary{list-style:none;cursor:pointer;display:flex;gap:6px;align-items:center;min-height:24px;opacity:.95}.wdx summary::-webkit-details-marker{display:none}
+.wdx summary span{margin-left:auto;font-weight:600;opacity:.85}.wdx summary span::after{content:' ▾'}.wdx[open] summary span::after{content:' ▴'}
+.wdx .wd{margin:4px 0 0;padding-top:0;border-top:0}
+.dk{align-items:flex-start;transition:height .2s}
+.dhikr .dt{font-size:15.5px;line-height:1.55;padding:0 12px}
+.brief{padding:6px 6px 6px 12px;cursor:pointer;margin:0 0 8px}.brief h3{display:none}
+.brief p{margin:0;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.brief.open p{-webkit-line-clamp:unset}
+.brief p::before{content:'Briefing · ';font-weight:600;color:var(--ink)}
+.fit{width:100%}
+.fit .up{justify-content:center}
+.fit .up .pc{max-width:none}
+.why{display:none}
+.fitnames{margin-top:5px}
+.rems{display:grid;gap:6px;margin-top:10px}
+.note.slim{padding:5px 6px 5px 12px;font-size:12px;flex-wrap:nowrap!important;border-radius:99px}.note.slim span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.note.slim .btn{flex:none}
 </style>
 </head>
 <body>
@@ -495,7 +521,7 @@ const DIRS=['North','Northeast','East','Southeast','South','Southwest','West','N
 function hourlyHtml(k){const d=WX&&WX.days&&WX.days[k];if(!d)return '';const now=new Date(),isT=k===dkey();
   const nh=now.getHours(),h0=isT?Math.min(nh,S.morningHour):Math.max(0,S.morningHour-1),h1=Math.min(23,Math.max(h0+11,S.leaveHour+1));
   const hs=[];for(let h=h0;h<=h1;h++)if(d.hours[h])hs.push(h);if(hs.length<3)return '';
-  const T=hs.map(h=>Math.round(d.hours[h].temp)),lo=Math.min(...T),hi=Math.max(...T),cw=54,W=hs.length*cw,Y=t=>58-(hi===lo?.5:(t-lo)/(hi-lo))*34;
+  const T=hs.map(h=>Math.round(d.hours[h].temp)),lo=Math.min(...T),hi=Math.max(...T),cw=54,W=hs.length*cw,Y=t=>44-(hi===lo?.5:(t-lo)/(hi-lo))*24;
   const pts=hs.map((h,i)=>[i*cw+cw/2,Y(T[i])]);let path=`M0 ${pts[0][1]} L${pts[0][0]} ${pts[0][1]}`;
   for(let i=0;i<pts.length-1;i++){const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2;path+=` C${p1[0]+(p2[0]-p0[0])/6} ${p1[1]+(p2[1]-p0[1])/6} ${p2[0]-(p3[0]-p1[0])/6} ${p2[1]-(p3[1]-p1[1])/6} ${p2[0]} ${p2[1]}`}
   path+=` L${W} ${pts[pts.length-1][1]}`;
@@ -504,9 +530,9 @@ function hourlyHtml(k){const d=WX&&WX.days&&WX.days[k];if(!d)return '';const now
   const rain=Math.max(...hs.map(h=>d.hours[h].rain||0));
   const det=[cur.ws!=null?['Wind',`${DIRS[Math.round((cur.wd||0)/45)%8]} ${Math.round(cur.ws)} km/h`]:null,cur.hum!=null?['Humidity',Math.round(cur.hum)+'%']:null,['Real feel',Math.round(cur.feel)+'°'],
     cur.uv!=null?['UV',Math.round(isT?cur.uv:(d.uv??cur.uv))]:null,['Chance of rain',rain+'%'],d.rise?['Sunrise',tm(d.rise)]:null,d.set?['Sunset',tm(d.set)]:null].filter(Boolean);
-  return `<section class="hourly" aria-label="Hourly forecast"><div class="hs"><div style="width:${W}px"><svg width="${W}" height="70" viewBox="0 0 ${W} 70" aria-hidden="true"><path d="${path}" fill="none" stroke="#d7f53b" stroke-width="3" stroke-linecap="round"/>${pts.map((p,i)=>`<text x="${p[0]}" y="${p[1]-9}" text-anchor="middle">${T[i]}°</text>`).join('')}${isT&&hs.indexOf(nh)>=0?`<circle cx="${pts[hs.indexOf(nh)][0]}" cy="${pts[hs.indexOf(nh)][1]}" r="4" fill="#fff"/>`:''}</svg>
+  return `<section class="hourly" aria-label="Hourly forecast"><div class="hs"><div style="width:${W}px"><svg width="${W}" height="52" viewBox="0 0 ${W} 52" aria-hidden="true"><path d="${path}" fill="none" stroke="#d7f53b" stroke-width="3" stroke-linecap="round"/>${pts.map((p,i)=>`<text x="${p[0]}" y="${p[1]-9}" text-anchor="middle">${T[i]}°</text>`).join('')}${isT&&hs.indexOf(nh)>=0?`<circle cx="${pts[hs.indexOf(nh)][0]}" cy="${pts[hs.indexOf(nh)][1]}" r="4" fill="#fff"/>`:''}</svg>
     <div class="hr">${hs.map((h,i)=>`<div>${ic(h)}<small>${d.hours[h].ws!=null?Math.round(d.hours[h].ws)+' km/h':''}</small><b ${h===S.morningHour?'class="lv"':''}>${isT&&h===nh?'Now':pad(h)+':00'}</b></div>`).join('')}</div></div></div>
-    <dl class="wd">${det.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(String(b))}</dd></div>`).join('')}</dl></section>`}
+    <details class="wdx"><summary>Feels ${Math.round(cur.feel)}° · Rain ${rain}%${cur.ws!=null?' · Wind '+Math.round(cur.ws)+' km/h':''}${d.set?' · Sunset '+tm(d.set):''}<span>Details</span></summary><dl class="wd">${det.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(String(b))}</dd></div>`).join('')}</dl></details></section>`}
 
 /* ---------- on-device AI (CLIP image embeddings) ---------- */
 const AI_MODEL='Xenova/clip-vit-base-patch32';
@@ -671,7 +697,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 premium-3';
+const APPV='2026-12-25 premium-4';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -971,10 +997,16 @@ async function layoutFit(fit){
   const imgs=[...fit.querySelectorAll('img')];await Promise.all(imgs.map(i=>i.complete?0:new Promise(r=>{i.addEventListener('load',r,{once:true});i.addEventListener('error',r,{once:true})})));
   if(!fit.isConnected)return;const W=fit.clientWidth;if(!W)return;
   const up=fit.querySelector('.up'),lo=fit.querySelector('.lo'),ft=fit.querySelector('.ft');
-  const pad=W*.035,gap=W*.02,H0=W*.5;up.style.height=H0+'px';
-  let topH=0;up.querySelectorAll('img').forEach(i=>{if(!i.naturalWidth)return;const bw=i.parentNode.clientWidth;topH=Math.max(topH,Math.min(H0,bw*i.naturalHeight/i.naturalWidth))});
-  if(!topH)topH=W*.34;
-  const trH=Math.min(topH*1.45,W*.9),shH=Math.max(trH*.3,W*.14);
+  const pad=W*.03,gap=W*.025,aw=W-2*pad;
+  // every top piece gets the same height (shoulder to hem), whatever its sleeves or crop
+  const ups=[...up.querySelectorAll('.pc')],asp=ups.map(b=>{const i=b.querySelector('img');return i&&i.naturalWidth?i.naturalWidth/i.naturalHeight:.9});
+  const budget=Math.max(260,Math.min(innerHeight*.52,W*1.25));         // whole picture stays short enough to see with the buttons
+  const maxTop=(budget-2*pad-2*gap)/(1+1.45+.42);
+  const sumA=asp.reduce((a,b)=>a+b,0)||.9,hgap=W*.035*Math.max(0,ups.length-1);
+  const topH=Math.min(maxTop,(aw-hgap)/sumA);
+  ups.forEach((b,j)=>{b.style.flex='none';b.style.maxWidth='none';b.style.width=(topH*asp[j])+'px'});
+  up.style.gap=W*.035+'px';
+  const trH=topH*1.45,shH=Math.max(trH*.29,W*.12);
   up.style.height=topH+'px';lo.style.height=trH+'px';ft.style.height=shH+'px';
   fit.style.aspectRatio='auto';fit.style.gap=gap+'px';fit.style.padding=pad+'px';fit.style.height=(pad*2+topH+trH+shH+gap*2)+'px';
   ft.querySelectorAll('img.rot').forEach(i=>{const b=i.parentNode;b.style.setProperty('--sh',b.clientHeight+'px');b.style.setProperty('--sw2',b.clientWidth+'px')});
@@ -1012,7 +1044,7 @@ function vToday(){
   const o=p&&p.outfits[p.sel]||p&&p.outfits[0];
   const showAsk=dayView==='tomorrow';
   const morn=w?(w.src==='live'?w.aM:w.t):null,cold=w&&morn<=10;
-  const wxHtml=w?`<div class="t">${skyIcon(sky(w.code))}${w.src==='live'?w.max+'°<span class="lo">/'+w.min+'°</span>':w.t+'°'}</div><div class="d">${cold?`<span class="chip">❄ Cold morning, ${morn}°</span><br>`:''}<strong>${esc(w.txt)}</strong>${w.src==='live'?`<br>${w.aM}° at ${fmtH(S.morningHour)} (feels ${w.tM}°), ${w.aE}° at ${fmtH(S.leaveHour)} (feels ${w.tE}°)${w.rain?` · rain ${w.rain}%`:''}${w.wind>=30?` · windy ${w.wind} km/h`:''}<br>${esc(S.place.name)}`:'<br>Entered by hand'} <button class="btn sm ghost" id="wx-edit" style="margin-top:6px">${w.src==='live'?'Override':'Change'}</button>${w.src==='live'?` <button class="btn sm ghost" id="wx-wet" style="margin-top:6px" aria-pressed="${!!(ST.wet||{})[k]}">${(ST.wet||{})[k]?'☔ Raining (undo)':'☔ It\'s raining'}</button>`:''}</div>`
+  const wxHtml=w?`<div class="t">${skyIcon(sky(w.code))}${w.src==='live'?w.max+'°<span class="lo">/'+w.min+'°</span>':w.t+'°'}${cold?`<span class="chip">❄ Cold morning, ${morn}°</span>`:''}</div><div class="d"><strong>${esc(w.txt)}</strong>${w.src==='live'?` · ${w.aM}° at ${fmtH(S.morningHour)} (feels ${w.tM}°), ${w.aE}° at ${fmtH(S.leaveHour)} (feels ${w.tE}°)${w.rain?` · rain ${w.rain}%`:''}${w.wind>=30?` · windy ${w.wind} km/h`:''}`:' · entered by hand'}<div class="wxl"><span class="pl">${w.src==='live'?esc(S.place.name):''}</span><button class="btn sm ghost" id="wx-edit" aria-label="${w.src==='live'?'Override the weather':'Change the weather'}">✎ ${w.src==='live'?'Edit':'Change'}</button>${w.src==='live'?`<button class="btn sm ghost" id="wx-wet" aria-label="It\'s raining" aria-pressed="${!!(ST.wet||{})[k]}">${(ST.wet||{})[k]?'☔ Raining ✕':'☔ Raining?'}</button>`:''}</div></div>`
     :`<div class="d" style="grid-column:1/-1">${S.place?(wxLoading?'Loading weather…':esc(wxErr||'No forecast for this day yet.')):'Set your workplace in Settings to get the forecast.'} <button class="btn sm ghost" id="wx-edit">Enter weather</button>${S.place?'':' <a class="btn sm" href="#setup">Set workplace</a>'}</div>`;
   const dh=dhikrToday();
   el.innerHTML=`
@@ -1021,10 +1053,8 @@ function vToday(){
   <section class="wx ${w?'scene sky-'+sky(w.code)+(cold?' cold':''):''}">${w?wxScene(sky(w.code),cold):''}${wxHtml}</section>
   ${w&&w.src==='live'?hourlyHtml(k):''}
   ${lowClean().length?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><strong>Laundry soon:</strong> ${esc(lowClean().join(', '))}.</span><a class="btn sm" href="#laundry">Laundry</a></div>`:''}
-  ${backupNag()?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Back up your closet. Last backup: ${S.lastBackup?esc(new Date(S.lastBackup).toLocaleDateString()):'never'}.</span><button class="btn sm dark" id="bk-now">Back up now</button></div>`:''}
-  ${!S.ai&&!empty&&items.length>=3?`<div class="note" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Turn on smart styling: on-device AI that learns your style (free, about 90 MB once).</span><button class="btn sm dark" id="ai-invite">Turn on</button></div>`:AI.msg&&S.ai?`<p class="small muted" id="ai-today" style="margin:-6px 0 14px">${esc(AI.msg)}${AI.pct&&AI.pct<1&&!AI.model?' '+Math.round(AI.pct*100)+'%':''}</p>`:''}
   ${(()=>{const h=new Date().getHours(),y=dkey(prevWork(new Date())),rt=ST.rate||{};if(dayView==='today'&&ST.worn[today]&&(h>=16||rt[today]))return rateCard(today,"Today's");if(dayView==='today'&&h<16&&ST.worn[y]&&!rt[y]&&daysBetween(y,today)<=3)return rateCard(y,daysBetween(y,today)===1?"Yesterday's":fromKey(y).toLocaleDateString('en-GB',{weekday:'long'})+"'s");return ''})()}
-  ${w?`<section class="brief"><div><h3>${dayView==='today'?'Your morning briefing':NXC+'\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1).filter(x=>x!=='Have a good day.').join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
+  ${w?`<section class="brief" id="brief"><div><h3>${dayView==='today'?'Your morning briefing':NXC+'\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1).filter(x=>x!=='Have a good day.').join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
   <div class="stage">
     <div>
       ${o?`<div class="board"><div class="lab"><span class="tag ${KIND[o.kind][1]}">${KIND[o.kind][0]}</span>${worn||p.locked?'':'<span class="small muted">Tap an item to swap it</span>'}</div>
@@ -1041,10 +1071,14 @@ function vToday(){
         :(ST.important[k]?`<div class="note"><strong>Important day.</strong> Main pick is professional. <button class="btn sm ghost" data-imp="0">Make it a normal day</button></div>`:`<div class="note">Visitor today? <button class="btn sm ghost" data-imp="1">Mark as important</button></div>`)}
       ${p?p.outfits.map((x,i)=>`<button class="alt" data-sel="${i}" aria-pressed="${i===p.sel}" ${worn||p.locked?'disabled':''}><span class="tag ${KIND[x.kind][1]}">${KIND[x.kind][0]}</span><div class="mini">${['top','layer','outer','bottom','shoes'].map(r=>x.ids[r]?`<img src="${esc(byId(x.ids[r]).img)}" alt="${esc(byId(x.ids[r]).name)}">`:'').join('')}</div></button>`).join(''):''}
     </div>
+  </div>
+  <div class="rems">
+  ${backupNag()?`<div class="note slim" style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Back up your closet · last: ${S.lastBackup?esc(new Date(S.lastBackup).toLocaleDateString()):'never'}.</span><button class="btn sm dark" id="bk-now">Back up now</button></div>`:''}
+  ${!S.ai&&!empty&&items.length>=3?`<div class="note slim" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Smart styling: on-device AI that learns your taste (free, 90 MB once).</span><button class="btn sm dark" id="ai-invite">Turn on</button></div>`:AI.msg&&S.ai?`<p class="small muted" id="ai-today" style="margin:-6px 0 14px">${esc(AI.msg)}${AI.pct&&AI.pct<1&&!AI.model?' '+Math.round(AI.pct*100)+'%':''}</p>`:''}
   </div>`;
   {const dk=el.querySelector('.dk'),dots=[...el.querySelectorAll('[data-dh]')];if(dhDay!==today){dhDay=today;dhIdx=0}
    const go=(i,sm)=>dk.scrollTo({left:-i*dk.clientWidth*(getComputedStyle(dk).direction==='rtl'?1:-1),behavior:sm?'smooth':'auto'});
-   const mark=()=>{dhIdx=Math.min(2,Math.round(Math.abs(dk.scrollLeft)/Math.max(1,dk.clientWidth)));dots.forEach((d,i)=>d.setAttribute('aria-current',i===dhIdx))};
+   const fitH=()=>{const c=dk.children[dhIdx];if(c)dk.style.height=c.scrollHeight+'px'};const mark=()=>{dhIdx=Math.min(2,Math.round(Math.abs(dk.scrollLeft)/Math.max(1,dk.clientWidth)));dots.forEach((d,i)=>d.setAttribute('aria-current',i===dhIdx));fitH()};requestAnimationFrame(fitH);document.fonts&&document.fonts.ready.then(fitH);
    if(dhIdx)go(dhIdx,false);dk.addEventListener('scroll',mark,{passive:true});dots.forEach(d=>d.onclick=()=>go(+d.dataset.dh,true))}
   el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{dayView=b.dataset.day;render()});
   el.querySelectorAll('[data-imp]').forEach(b=>b.onclick=()=>{if(p)p.locked=false;if(b.dataset.imp==='1')ST.important[k]=true;else delete ST.important[k];saveST();render()});
@@ -1054,6 +1088,7 @@ function vToday(){
   const ls=$('#listen');ls&&(ls.onclick=()=>speak(briefing(k,p),'listen',k));if(speaking&&ls)ls.textContent='Stop';if(ls&&!speaking)recorded(k);
   const we=$('#wx-edit');we&&(we.onclick=()=>openWx(k,w));
   const ww=$('#wx-wet');ww&&(ww.onclick=()=>{ST.wet=ST.wet||{};if(ST.wet[k])delete ST.wet[k];else ST.wet[k]=true;const p0=ST.plan[k];if(p0&&!p0.locked&&!ST.worn[k])delete ST.plan[k];saveST();toast(ST.wet[k]?'Got it, picks now include a rain jacket':'Rain flag removed');render()});
+  const bf=$('#brief');bf&&(bf.onclick=e=>{if(!e.target.closest('button'))bf.classList.toggle('open')});
   const ain=$('#ai-invite');ain&&(ain.onclick=()=>{S.ai=true;saveS();toast('Smart styling is on. Downloading the model…');aiAnalyse();render()});
   const bk=$('#bk-now');bk&&(bk.onclick=shareBackup);
   el.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{const k2=b.dataset.rate,old=(ST.rate||{})[k2];rateOutfit(k2,b.dataset.v?+b.dataset.v:(old&&old.v)||0,b.dataset.t||null);toast('Thanks, noted');render()});
@@ -1375,7 +1410,10 @@ function tick(){const now=new Date(),k=dkey(now),h=now.getHours();ST.notified[k]
   if(route==='today'&&dayView==='today'&&h>=S.eveningHour&&!n.flip){n.flip=1;dayView='tomorrow';render()}}
 
 /* ----- boot ----- */
-addEventListener('hashchange',nav);window.__closet={palette,colourName,harmonyItems,loadImg,hsl};
+addEventListener('hashchange',nav);
+async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);
+  if(m&&m[1]!==APPV&&sessionStorage.getItem('closet.upd')!==m[1]){sessionStorage.setItem('closet.upd',m[1]);location.replace(location.pathname+'?v='+encodeURIComponent(m[1])+location.hash)}}catch{}}
+setTimeout(checkUpdate,1500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});window.__closet={palette,colourName,harmonyItems,loadImg,hsl};
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'){armAutoBackup();await loadWeather();if(route==='today')render()}});
 (async()=>{await loadItems();if(!S.cfix2){const auto=new Set(['Black','White','Grey','Charcoal','Navy','Blue','Light blue','Denim','Green','Dark green','Olive','Khaki','Beige','Brown','Dark brown','Burgundy','Red','Pink','Yellow','Mustard','Orange','Purple','Teal','Lavender','Cream','Light grey','Camel','Taupe']);
   for(const it of items){if(it.sample)continue;try{const im=await loadImg(it.img),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);const pal=palette(c);if(pal){it.colors=pal;it.color=mainCol(pal,it.type)}
