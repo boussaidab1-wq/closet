@@ -317,6 +317,14 @@ dialog{border-radius:22px}
 .fitnames{margin-top:5px}
 .rems{display:grid;gap:6px;margin-top:10px}
 .note.slim{padding:5px 6px 5px 12px;font-size:12px;flex-wrap:nowrap!important;border-radius:99px}.note.slim span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.note.slim .btn{flex:none}
+.alts>.ask,.alts>.note{grid-column:1/-1}
+.ask{display:flex;align-items:center;gap:8px;padding:5px 5px 5px 14px;border-radius:99px}
+.ask p{display:none}.ask h3{flex:1;font-size:13px;margin:0;font-weight:600}
+.ask .row{flex:none;flex-wrap:nowrap;gap:4px}.ask .row .btn{min-height:30px;font-size:12.5px;padding:0 12px;flex:none;white-space:nowrap}
+.alts>.note{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:5px 5px 5px 12px;border-radius:99px}.alts>.note .btn{margin-left:auto;flex:none;white-space:nowrap}
+.alts{align-items:start}
+.alt .tag{text-transform:none;letter-spacing:0;font-size:10px}
+.why{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 </style>
 </head>
 <body>
@@ -745,7 +753,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 shoes-colour';
+const APPV='2026-12-25 ask-slim';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
