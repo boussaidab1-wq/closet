@@ -77,7 +77,7 @@ a.btn{color:inherit;text-decoration:none}
 .wx .d{font-size:13px;line-height:1.4;color:var(--mute)}
 .wx .d strong{color:var(--ink);font-weight:600}
 .li .opts button{background:var(--bg)}.li .opts button[aria-pressed=true]{background:var(--ink)}
-.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cw{font-size:11px;color:var(--mute);text-align:center}.cd{aspect-ratio:1;background:var(--panel);border-radius:8px;position:relative;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden}.cd span{position:absolute;top:2px;left:4px;font-size:10px;color:var(--mute)}.cd img{max-width:78%;max-height:78%;object-fit:contain}.cd:disabled{opacity:.55;cursor:default}.cd.now{outline:2px solid var(--acc);outline-offset:-2px}.cd.fut{background:transparent;border:1px dashed var(--line)}
+.cal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.cw{font-size:11px;color:var(--mute);text-align:center}.cd{aspect-ratio:1;background:var(--panel);border-radius:8px;position:relative;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden}.cd span{position:absolute;top:2px;left:4px;font-size:10px;color:var(--mute)}.cd img{max-width:78%;max-height:78%;object-fit:contain}.cd:disabled{opacity:.55;cursor:default}.cd.now{outline:2px solid var(--acc);outline-offset:-2px}.cd.fut{background:transparent;border:1px dashed var(--line)}
 .brief{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel);border-radius:14px;padding:10px 12px;margin:0 0 10px}.brief p{margin-top:2px;font-size:13px;line-height:1.45}.brief .btn{min-width:76px}
 .dhikr{background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 0 8px;margin:0 0 10px;font-family:Amiri,'Noto Naskh Arabic','Geeza Pro',serif}.dk{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.dk::-webkit-scrollbar{display:none}.dk>div{flex:0 0 100%;scroll-snap-align:start;padding:0 14px;box-sizing:border-box}.dhikr .dt{font-size:18px;line-height:1.7}.dhikr .dm{font-size:12px;opacity:.7;margin-top:2px;font-family:Inter,system-ui,sans-serif}.dots{display:flex;justify-content:center;gap:6px;margin-top:6px}.dots button{width:7px;height:7px;min-height:0;padding:0;border-radius:99px;background:currentColor;opacity:.3;transition:width .2s,opacity .2s}.dots button[aria-current=true]{opacity:.9;width:18px}
 .rate{background:var(--panel);border-radius:14px;padding:10px 12px;margin:0 0 10px}.rate h3{margin-bottom:8px}
@@ -217,6 +217,12 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const pad=n=>String(n).padStart(2,'0');
 const dkey=(d=new Date())=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+/* work week only: Monday to Friday */
+const isWork=d=>{const g=new Date(d).getDay();return g>0&&g<6};
+const nextWork=d=>{let x=addDays(d,1);while(!isWork(x))x=addDays(x,1);return x};
+const prevWork=d=>{let x=addDays(d,-1);while(!isWork(x))x=addDays(x,-1);return x};
+const nxWord=k=>k===dkey(addDays(new Date(),1))?'tomorrow':fromKey(k).toLocaleDateString('en-GB',{weekday:'long'});
+const nxCap=k=>{const w=nxWord(k);return w[0].toUpperCase()+w.slice(1)};
 const fromKey=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const daysBetween=(a,b)=>Math.round((fromKey(b)-fromKey(a))/864e5);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -310,16 +316,16 @@ const WMO={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48
 let WX=LS.get('wx',null),wxErr=null,wxLoading=false;
 async function loadWeather(force){
   if(!S.place){WX=null;return}
-  const fresh=WX&&WX.v===3&&WX.key===S.place.lat+','+S.place.lon&&Date.now()-WX.at<20*60e3&&WX.days&&WX.days[dkey()];
+  const fresh=WX&&WX.v===4&&WX.key===S.place.lat+','+S.place.lon&&Date.now()-WX.at<20*60e3&&WX.days&&WX.days[dkey()];
   if(fresh&&!force)return;
   wxLoading=true;
   try{
-    const u='https://api.open-meteo.com/v1/forecast?latitude='+S.place.lat+'&longitude='+S.place.lon+'&current=precipitation,weather_code&hourly=apparent_temperature,temperature_2m,precipitation_probability,precipitation,weather_code,relative_humidity_2m,wind_speed_10m,wind_direction_10m,uv_index,pressure_msl,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset,uv_index_max&timezone=auto&forecast_days=3';
+    const u='https://api.open-meteo.com/v1/forecast?latitude='+S.place.lat+'&longitude='+S.place.lon+'&current=precipitation,weather_code&hourly=apparent_temperature,temperature_2m,precipitation_probability,precipitation,weather_code,relative_humidity_2m,wind_speed_10m,wind_direction_10m,uv_index,pressure_msl,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset,uv_index_max&timezone=auto&forecast_days=6';
     const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
     const days={};
     j.daily.time.forEach((d,i)=>{days[d]={code:j.daily.weather_code[i],max:j.daily.temperature_2m_max[i],min:j.daily.temperature_2m_min[i],rain:j.daily.precipitation_probability_max[i]??0,wind:j.daily.wind_speed_10m_max[i]??0,rise:(j.daily.sunrise||[])[i],set:(j.daily.sunset||[])[i],uv:(j.daily.uv_index_max||[])[i],hours:{}}});
     j.hourly.time.forEach((t,i)=>{const d=t.slice(0,10),h=+t.slice(11,13);if(days[d])days[d].hours[h]={feel:j.hourly.apparent_temperature[i],temp:j.hourly.temperature_2m[i],rain:j.hourly.precipitation_probability[i]??0,code:j.hourly.weather_code?j.hourly.weather_code[i]:null,mm:(j.hourly.precipitation||[])[i],hum:(j.hourly.relative_humidity_2m||[])[i],ws:(j.hourly.wind_speed_10m||[])[i],wd:(j.hourly.wind_direction_10m||[])[i],uv:(j.hourly.uv_index||[])[i],pr:(j.hourly.pressure_msl||[])[i],day:(j.hourly.is_day||[])[i]}});
-    WX={key:S.place.lat+','+S.place.lon,at:Date.now(),days,v:3,cur:j.current?{code:j.current.weather_code,mm:j.current.precipitation||0,at:Date.now()}:null};LS.set('wx',WX);wxErr=null;
+    WX={key:S.place.lat+','+S.place.lon,at:Date.now(),days,v:4,cur:j.current?{code:j.current.weather_code,mm:j.current.precipitation||0,at:Date.now()}:null};LS.set('wx',WX);wxErr=null;
   }catch(e){wxErr='Live weather could not load, so you can enter it by hand.'}
   wxLoading=false;
 }
@@ -519,14 +525,14 @@ function getPlan(k){let p=ST.plan[k];if(!planValid(p,k)){p=makePlan(k,p?p.shuffl
 const listNames=o=>{const ids=o.ids;const n=['top','bottom','layer','outer','shoes'].map(k=>ids[k]&&byId(ids[k])).filter(Boolean).map(i=>i.name.toLowerCase());return n.length>1?n.slice(0,-1).join(', ')+' and '+n[n.length-1]:n[0]||''};
 function feel(t){return t<3?'freezing':t<10?'cold':t<15?'chilly':t<20?'mild':t<25?'pleasant':t<30?'warm':'hot'}
 function briefing(k,p){/* weather only, written to be spoken */const w=dayWeather(k),isT=k===dkey(),s=[];const nm=(S.name||'').trim();
-  const h=new Date().getHours();s.push(isT?(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(nm?', '+nm:'')+'.':(nm?nm+', here':'Here')+' is tomorrow.');
-  if(w){const place=S.place&&w.src==='live'?' in '+S.place.name.split(',')[0]:'';const day=isT?'today':'tomorrow';
+  const h=new Date().getHours();s.push(isT?(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(nm?', '+nm:'')+'.':(nm?nm+', here':'Here')+' is '+nxWord(k)+'.');
+  if(w){const place=S.place&&w.src==='live'?' in '+S.place.name.split(',')[0]:'';const day=isT?'today':(nxWord(k)==='tomorrow'?'tomorrow':'on '+nxWord(k));
     if(w.src==='live'){const sky=(w.txt||'mixed weather').toLowerCase();
       s.push(`Here's the weather${place} ${day}. It's ${sky}, with a high of ${w.max} and a low of ${w.min} degrees.`);
       const fm=w.tM,fe=w.tE;
       s.push(`At ${fmtH(S.morningHour)} it will be about ${w.aM} degrees${Math.abs(fm-w.aM)>=2?`, but it will feel more like ${fm}`:''}, so a ${feel(fm)} start.`);
       s.push(`By ${fmtH(S.leaveHour)} it should be around ${w.aE}${Math.abs(fe-w.aE)>=2?`, feeling like ${fe}`:''}, which is ${feel(fe)}.`)}
-    else s.push(`${isT?'Today':'Tomorrow'} should be about ${w.t} degrees, which feels ${feel(w.t)}.`);
+    else s.push(`${isT?'Today':nxCap(k)} should be about ${w.t} degrees, which feels ${feel(w.t)}.`);
     if(w.rain>=50)s.push(`Rain is likely, with a ${w.rain} percent chance.`);else if(w.rain>=25)s.push(`There's a small chance of rain, around ${w.rain} percent.`);else if(w.src==='live')s.push('It should stay dry.');
     if(w.wind>=30)s.push(`It will be windy, with wind up to ${w.wind} kilometres an hour.`);
     if(isT&&h<12)s.push('Have a good day.')}
@@ -556,7 +562,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-21 colours-1';
+const APPV='2026-12-25 weekdays-1';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -873,8 +879,8 @@ const ADHKAR=[
 ["الله لا إله إلا هو الحي القيوم، لا تأخذه سنة ولا نوم، له ما في السماوات وما في الأرض، من ذا الذي يشفع عنده إلا بإذنه، يعلم ما بين أيديهم وما خلفهم، ولا يحيطون بشيء من علمه إلا بما شاء، وسع كرسيه السماوات والأرض، ولا يئوده حفظهما، وهو العلي العظيم.","آية الكرسي، مرة واحدة","سورة البقرة 255"]];
 const dhikrToday=()=>{const n=Math.floor(fromKey(dkey())/864e5+0.5),L=ADHKAR.length,b=(((n*3)%L)+L)%L;return [0,1,2].map(i=>ADHKAR[(b+i)%L])};let dhIdx=0,dhDay='';
 function vToday(){
-  const now=new Date(),today=dkey(),tomorrow=dkey(addDays(now,1));
-  if(dayView==null)dayView=now.getHours()>=S.eveningHour||(ST.worn[today]&&now.getHours()>=14)?'tomorrow':'today';
+  const now=new Date(),today=dkey(),tomorrow=dkey(nextWork(now)),NX=nxWord(tomorrow),NXC=nxCap(tomorrow);
+  if(dayView==null)dayView=!isWork(now)||now.getHours()>=S.eveningHour||(ST.worn[today]&&now.getHours()>=14)?'tomorrow':'today';
   const k=dayView==='today'?today:tomorrow;
   const el=$('#view');
   const empty=!items.some(i=>i.type==='top'||i.type==='layer')||!items.some(i=>i.type==='bottom');
@@ -888,26 +894,26 @@ function vToday(){
   const dh=dhikrToday();
   el.innerHTML=`
   <section class="dhikr" aria-label="Morning adhkar, swipe for the next"><div class="dk" lang="ar" dir="rtl">${dh.map((d,i)=>`<div><p class="dt">${esc(d[0])}</p><p class="dm">${esc(d[1])} · ${esc(d[2])} · ${i+1}/3</p></div>`).join('')}</div><div class="dots">${dh.map((_,i)=>`<button data-dh="${i}" aria-label="Dhikr ${i+1}" aria-current="${i===dhIdx}"></button>`).join('')}</div></section>
-  <div class="row" style="justify-content:space-between;margin-bottom:6px"><div class="seg" role="group" aria-label="Day"><button aria-pressed="${dayView==='today'}" data-day="today">Today</button><button aria-pressed="${dayView==='tomorrow'}" data-day="tomorrow">Tomorrow</button></div></div>
+  <div class="row" style="justify-content:space-between;margin-bottom:6px"><div class="seg" role="group" aria-label="Day"><button aria-pressed="${dayView==='today'}" data-day="today">Today</button><button aria-pressed="${dayView==='tomorrow'}" data-day="tomorrow">${NXC}</button></div></div>
   <section class="wx ${w?'scene sky-'+sky(w.code)+(cold?' cold':''):''}">${w?wxScene(sky(w.code),cold):''}${wxHtml}</section>
   ${w&&w.src==='live'?hourlyHtml(k):''}
   ${lowClean().length?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><strong>Laundry soon:</strong> ${esc(lowClean().join(', '))}.</span><a class="btn sm" href="#laundry">Laundry</a></div>`:''}
   ${backupNag()?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Back up your closet. Last backup: ${S.lastBackup?esc(new Date(S.lastBackup).toLocaleDateString()):'never'}.</span><button class="btn sm dark" id="bk-now">Back up now</button></div>`:''}
   ${!S.ai&&!empty&&items.length>=3?`<div class="note" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Turn on smart styling: on-device AI that learns your style (free, about 90 MB once).</span><button class="btn sm dark" id="ai-invite">Turn on</button></div>`:AI.msg&&S.ai?`<p class="small muted" id="ai-today" style="margin:-6px 0 14px">${esc(AI.msg)}${AI.pct&&AI.pct<1&&!AI.model?' '+Math.round(AI.pct*100)+'%':''}</p>`:''}
-  ${(()=>{const h=new Date().getHours(),y=dkey(addDays(new Date(),-1)),rt=ST.rate||{};if(dayView==='today'&&ST.worn[today]&&(h>=16||rt[today]))return rateCard(today,"Today's");if(dayView==='today'&&h<16&&ST.worn[y]&&!rt[y]&&daysBetween(y,today)===1)return rateCard(y,"Yesterday's");return ''})()}
-  ${w?`<section class="brief"><div><h3>${dayView==='today'?'Your morning briefing':'Tomorrow\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1).filter(x=>x!=='Have a good day.').join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
+  ${(()=>{const h=new Date().getHours(),y=dkey(prevWork(new Date())),rt=ST.rate||{};if(dayView==='today'&&ST.worn[today]&&(h>=16||rt[today]))return rateCard(today,"Today's");if(dayView==='today'&&h<16&&ST.worn[y]&&!rt[y]&&daysBetween(y,today)<=3)return rateCard(y,daysBetween(y,today)===1?"Yesterday's":fromKey(y).toLocaleDateString('en-GB',{weekday:'long'})+"'s");return ''})()}
+  ${w?`<section class="brief"><div><h3>${dayView==='today'?'Your morning briefing':NXC+'\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1).filter(x=>x!=='Have a good day.').join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
   <div class="stage">
     <div>
       ${o?`<div class="board"><div class="lab"><span class="tag ${KIND[o.kind][1]}">${KIND[o.kind][0]}</span>${worn||p.locked?'':'<span class="small muted">Tap an item to swap it</span>'}</div>
       <div class="fit ${o.ids.layer?'':'nolayer'} ${o.ids.outer?'':'noouter'}">${['top','layer','outer','bottom','shoes'].map(r=>o.ids[r]?pieceHtml(r,o.ids[r],!worn&&!p.locked):'').join('')}</div>
       <p class="why">${esc(reason(o,w))}</p></div>
-      ${worn?`<div class="done" style="margin-top:12px"><span>Logged as worn ${dayView==='today'?'today':'tomorrow'}. Wear counts are updated.</span><button class="btn sm" id="unwear">Undo</button></div>`
-        :dayView==='tomorrow'&&p.locked?`<div class="done" style="margin-top:12px"><span>Planned for tomorrow. Tap "Wearing this" in the morning to log it.</span><button class="btn sm" id="unlock">Change</button></div>`
-        :`<div class="acts"><button class="btn pri" id="wear">${dayView==='today'?'Wearing this':'Plan this for tomorrow'}</button><button class="btn" id="shuffle">Show different options</button></div>${dayView==='today'?'<button class="btn ghost" id="own" style="width:100%;margin-top:10px">I wore something else</button>':''}`}`
+      ${worn?`<div class="done" style="margin-top:12px"><span>Logged as worn ${dayView==='today'?'today':NX}. Wear counts are updated.</span><button class="btn sm" id="unwear">Undo</button></div>`
+        :dayView==='tomorrow'&&p.locked?`<div class="done" style="margin-top:12px"><span>Planned for ${NX}. Tap "Wearing this" in the morning to log it.</span><button class="btn sm" id="unlock">Change</button></div>`
+        :`<div class="acts"><button class="btn pri" id="wear">${dayView==='today'?'Wearing this':'Plan this for '+NX}</button><button class="btn" id="shuffle">Show different options</button></div>${dayView==='today'?'<button class="btn ghost" id="own" style="width:100%;margin-top:10px">I wore something else</button>':''}`}`
       :`<div class="empty"><h2>Not enough clean clothes.</h2><p class="muted">Every top or bottom is in the laundry. Mark some clean on the Laundry tab.</p><a class="btn pri" href="#laundry">Go to laundry</a></div>`}
     </div>
     <div class="alts">
-      ${showAsk?`<div class="ask"><h3>Is tomorrow important?</h3><p class="small" style="opacity:.8">A visitor or big meeting? The main pick switches to the professional outfit.</p><div class="row"><button class="btn" data-imp="1" aria-pressed="${!!ST.important[k]}">Yes</button><button class="btn" data-imp="0" aria-pressed="${!ST.important[k]}">No, normal day</button></div></div>`
+      ${showAsk?`<div class="ask"><h3>Is ${NX} important?</h3><p class="small" style="opacity:.8">A visitor or big meeting? The main pick switches to the professional outfit.</p><div class="row"><button class="btn" data-imp="1" aria-pressed="${!!ST.important[k]}">Yes</button><button class="btn" data-imp="0" aria-pressed="${!ST.important[k]}">No, normal day</button></div></div>`
         :(ST.important[k]?`<div class="note"><strong>Important day.</strong> Main pick is professional. <button class="btn sm ghost" data-imp="0">Make it a normal day</button></div>`:`<div class="note">Visitor today? <button class="btn sm ghost" data-imp="1">Mark as important</button></div>`)}
       ${p?p.outfits.map((x,i)=>`<button class="alt" data-sel="${i}" aria-pressed="${i===p.sel}" ${worn||p.locked?'disabled':''}><span class="tag ${KIND[x.kind][1]}">${KIND[x.kind][0]}</span><div class="mini">${['top','layer','outer','bottom','shoes'].map(r=>x.ids[r]?`<img src="${esc(byId(x.ids[r]).img)}" alt="${esc(byId(x.ids[r]).name)}">`:'').join('')}</div></button>`).join(''):''}
     </div>
@@ -931,7 +937,7 @@ function vToday(){
   const ow=$('#own');ow&&(ow.onclick=()=>openOwn(k,p));
   const sh=$('#shuffle');sh&&(sh.onclick=()=>{ST.plan[k]=makePlan(k,(p.shuffle||0)+1);saveST();render()});
   const ul=$('#unlock');ul&&(ul.onclick=()=>{p.locked=false;saveST();render()});
-  const wr=$('#wear');wr&&dayView==='tomorrow'&&(wr.onclick=()=>{p.locked=true;saveST();toast('Saved for tomorrow');render()});
+  const wr=$('#wear');wr&&dayView==='tomorrow'&&(wr.onclick=()=>{p.locked=true;saveST();toast('Saved for '+NX);render()});
   wr&&dayView==='today'&&(wr.onclick=()=>{const ids=Object.values(o.ids).filter(Boolean);applyWear(k,ids);ST.worn[k].outfit=p.sel;saveST();
     const nd=ids.map(byId).filter(i=>i&&i.dirty).map(i=>i.name);toast(nd.length?'Have a good day. Now in the laundry: '+nd.join(', '):'Have a good day. Wears logged.');render()});
   const uw=$('#unwear');uw&&(uw.onclick=()=>{undoWear(k);if(p&&p.outfits[p.sel]&&p.outfits[p.sel].kind==='own'){p.outfits.splice(p.sel,1);p.sel=0;saveST()}render()});
@@ -961,7 +967,7 @@ function openOwn(k,p){const sel={top:[]};const isSel=i=>i.type==='top'?sel.top.i
     const nd=Object.values(ids).map(byId).filter(i=>i&&i.dirty).map(i=>i.name);toast(nd.length?'Logged. Now in the laundry: '+nd.join(', '):'Logged. Closet will learn from this.');render()};
 }
 function openWx(k,w){const m=ST.manual[k]||{t:w?w.t:15,rain:w?w.rain>=50:false};
-  sheet(`<div class="hd"><h2>Weather for ${k===dkey()?'today':'tomorrow'}</h2><button class="x" data-close aria-label="Close">×</button></div>
+  sheet(`<div class="hd"><h2>Weather for ${k===dkey()?'today':nxWord(k)}</h2><button class="x" data-close aria-label="Close">×</button></div>
   <label class="f">Feels-like temperature (°C)<input type="number" id="m-t" value="${m.t}" inputmode="numeric"></label>
   <label class="sw2"><input type="checkbox" id="m-r" ${m.rain?'checked':''}> Rain expected</label>
   <div class="row"><button class="btn pri" id="m-save">Use this</button>${ST.manual[k]?'<button class="btn" id="m-clear">Back to live forecast</button>':''}</div>`);
@@ -1096,7 +1102,7 @@ function vHistory(){
   const never=real.filter(i=>!i.totalWears&&Date.now()-(i.created||0)>14*864e5);
   const SI=shopIdeas(),P=S.pal&&SEASONS[S.pal.season];
   $('#view').innerHTML=`<h1 style="margin-bottom:4px">History</h1><p class="muted small" style="margin-bottom:10px">${logged} outfit${logged===1?'':'s'} logged in the last 30 days. Tap a day to see it.</p>
-  <div class="cal">${['M','T','W','T','F','S','S'].map(d=>`<span class="cw">${d}</span>`).join('')}${days.map(k=>{const l=look(k),d=fromKey(k);return `<button class="cd ${k===today?'now':''} ${k>today?'fut':''}" data-day="${k}" ${l?'':'disabled'} aria-label="${esc(d.toDateString())}"><span>${d.getDate()===1||k===days[0]?esc(d.toLocaleDateString(undefined,{month:'short'}))+' ':''}${d.getDate()}</span>${l&&l.pick?`<img src="${esc(l.pick.img)}" alt="">`:''}</button>`}).join('')}</div>
+  <div class="cal">${['M','T','W','T','F'].map(d=>`<span class="cw">${d}</span>`).join('')}${days.filter(k=>isWork(fromKey(k))).map(k=>{const l=look(k),d=fromKey(k);return `<button class="cd ${k===today?'now':''} ${k>today?'fut':''}" data-day="${k}" ${l?'':'disabled'} aria-label="${esc(d.toDateString())}"><span>${d.getDate()===1||k===days[0]?esc(d.toLocaleDateString(undefined,{month:'short'}))+' ':''}${d.getDate()}</span>${l&&l.pick?`<img src="${esc(l.pick.img)}" alt="">`:''}</button>`}).join('')}</div>
   <p class="small muted" style="margin:8px 0 0">Suggestions avoid repeating the same top and bottom within 7 days.</p>
   <h2 style="margin:18px 0 8px">Most worn</h2>${most.length?`<div class="list">${most.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong class="small">${esc(i.name)}</strong><div class="bar" style="margin-top:4px"><i style="width:${i.totalWears/mx*100}%;background:var(--acc)"></i></div></div><span class="small">${i.totalWears}×</span></div>`).join('')}</div>`:'<p class="muted small">Nothing logged yet.</p>'}
   <h2 style="margin:18px 0 8px">Never worn</h2>${never.length?`<div class="list">${never.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong class="small">${esc(i.name)}</strong><div class="small muted">Added ${esc(new Date(i.created).toLocaleDateString())}</div></div><span></span></div>`).join('')}</div><p class="small muted" style="margin-top:6px">Picks give these a small boost. If you never reach for one, consider removing it.</p>`:'<p class="muted small">Everything has been worn at least once (items added in the last 2 weeks are not counted).</p>'}
@@ -1234,7 +1240,7 @@ function tick(){const now=new Date(),k=dkey(now),h=now.getHours();ST.notified[k]
   for(const d of Object.keys(ST.notified))if(d!==k)delete ST.notified[d];
   const fire=(tag,title,body)=>{if(n[tag])return;n[tag]=1;saveST();if(S.remind&&'Notification' in window&&Notification.permission==='granted'){try{const x=new Notification(title,{body,tag:'closet-'+tag,icon:'icon.svg'});x.onclick=()=>{window.focus();location.hash='#today';x.close()}}catch{}}};
   if(h>=S.morningHour-1&&h<S.morningHour+1&&!ST.worn[k]){const p=getPlan(k),w=dayWeather(k);if(p&&p.outfits[0]){const o=p.outfits[0].ids;fire('am','Today\'s outfit is ready',briefing(k,p).slice(1,3).join(' '))}}
-  if(h>=S.eveningHour&&h<23)fire('pm','Is tomorrow important?',(lowClean().length?lowClean().join(', ')+'. ':'')+'Tap to tell Closet if you need a more professional outfit.');
+  if(h>=S.eveningHour&&h<23&&isWork(addDays(now,1)))fire('pm','Is tomorrow important?',(lowClean().length?lowClean().join(', ')+'. ':'')+'Tap to tell Closet if you need a more professional outfit.');
   if(route==='today'&&dayView==='today'&&h>=S.eveningHour&&!n.flip){n.flip=1;dayView='tomorrow';render()}}
 
 /* ----- boot ----- */

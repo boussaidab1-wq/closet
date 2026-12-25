@@ -18,7 +18,7 @@ def feel(t): return 'freezing' if t<3 else 'cold' if t<10 else 'chilly' if t<15 
 
 url = (f"https://api.open-meteo.com/v1/forecast?latitude={cfg['lat']}&longitude={cfg['lon']}"
        "&hourly=apparent_temperature,temperature_2m,precipitation_probability,weather_code"
-       "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&timezone=auto&forecast_days=3")
+       "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&timezone=auto&forecast_days=6")
 j = json.load(open(os.environ["WX_FILE"])) if os.environ.get("WX_FILE") else json.load(urllib.request.urlopen(url, timeout=30))
 days = {}
 for i, d in enumerate(j["daily"]["time"]):
@@ -28,7 +28,7 @@ for i, t in enumerate(j["hourly"]["time"]):
     if d in days:
         days[d]["hours"][h] = dict(feel=j["hourly"]["apparent_temperature"][i], temp=j["hourly"]["temperature_2m"][i], rain=j["hourly"]["precipitation_probability"][i] or 0, code=j["hourly"]["weather_code"][i])
 
-def body(d, is_today):
+def body(d, is_today, word='tomorrow'):
     hm, he = d["hours"].get(AM, {}), d["hours"].get(PM, {})
     rain = max([d["hours"].get(h, {}).get("rain", 0) or 0 for h in range(AM, PM + 1)] or [0])
     aM, aE = hm.get("temp", d["min"]), he.get("temp", d["max"]); fM, fE = hm.get("feel", aM), he.get("feel", aE)
@@ -36,7 +36,7 @@ def body(d, is_today):
     sev = [c for c, n in cnt.most_common() if c >= 51]
     code = sev[0] if sev and cnt[sev[0]] >= 2 else (cnt.most_common(1)[0][0] if cnt else d["code"])
     aM, aE, fM, fE = r(aM), r(aE), r(fM), r(fE)
-    day = "today" if is_today else "tomorrow"
+    day = "today" if is_today else (word if word == "tomorrow" else "on " + word)
     s = [f"Here's the weather {day}. It's {(WMO.get(code) or 'mixed weather').lower()}, with a high of {r(d['max'])} and a low of {r(d['min'])} degrees.",
          f"At {fmt_h(AM)} it will be about {aM} degrees{f', but it will feel more like {fM}' if abs(fM-aM)>=2 else ''}, so a {feel(fM)} start.",
          f"By {fmt_h(PM)} it should be around {aE}{f', feeling like {fE}' if abs(fE-aE)>=2 else ''}, which is {feel(fE)}."]
@@ -54,15 +54,19 @@ def record(lines, path):
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", wav, "-ac", "1", "-b:a", "64k", path], check=True); os.remove(wav)
 
 os.makedirs(OUT, exist_ok=True)
-dates = j["daily"]["time"][:2]
+from datetime import date, timedelta
+all_d = j["daily"]["time"]; t0 = date.fromisoformat(all_d[0])
+nxt = next(x for x in all_d[1:] if date.fromisoformat(x).weekday() < 5)
+word = "tomorrow" if date.fromisoformat(nxt) == t0 + timedelta(days=1) else date.fromisoformat(nxt).strftime("%A")
+dates = [all_d[0], nxt]
 for i, d in enumerate(dates):
-    lines = body(days[d], i == 0)
+    lines = body(days[d], i == 0, word)
     record(lines, os.path.join(OUT, d + ".mp3"))
     meta = dict(date=d, leave_hour=AM, home_hour=PM, lat=cfg["lat"], lon=cfg["lon"], voice=VOICE, lines=lines,
                 made=datetime.now(timezone.utc).isoformat(timespec="minutes"))
     json.dump(meta, open(os.path.join(OUT, d + ".json"), "w"), indent=1)
 n = f", {NAME}" if NAME else ""
-greet = {"morning": f"Good morning{n}.", "afternoon": f"Good afternoon{n}.", "evening": f"Good evening{n}.", "tomorrow": (f"{NAME}, here" if NAME else "Here") + " is tomorrow."}
+greet = {"morning": f"Good morning{n}.", "afternoon": f"Good afternoon{n}.", "evening": f"Good evening{n}.", "tomorrow": (f"{NAME}, here" if NAME else "Here") + f" is {word}."}
 for k, t in greet.items(): record([t], os.path.join(OUT, f"greet-{k}.mp3"))
 json.dump(dict(dates=dates, name=NAME, voice=VOICE), open(os.path.join(OUT, "index.json"), "w"))
 print("recorded", dates)
