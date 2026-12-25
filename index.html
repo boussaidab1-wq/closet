@@ -793,7 +793,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 islamic-1';
+const APPV='2026-12-25 share-1';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -1312,10 +1312,10 @@ function openItem(it){
       ${draft.img?'<p class="small muted ed-zoom">Tap the photo to zoom</p>':''}
     </div>
   </div>
-  <div class="row ed-tools"><button class="btn sm" id="photo">${draft.img?'Replace photo':'Choose photo'}</button>${draft.img?'<span class="row" style="gap:4px"><button class="btn sm ghost" id="rotl" type="button" aria-label="Rotate left">⟲</button><button class="btn sm ghost" id="rotr" type="button" aria-label="Rotate right">⟳</button></span>':''}${draft.orig?'<button class="btn sm ghost" id="redo" type="button">Redo cut-out</button>':''}${draft.img&&!draft._new?'<button class="btn sm ghost" id="gm-copy" type="button">✨ Flat-lay</button>':''}</div>
+  <div class="row ed-tools"><button class="btn sm" id="photo">${draft.img?'Replace photo':'Choose photo'}</button>${draft.img?'<span class="row" style="gap:4px"><button class="btn sm ghost" id="rotl" type="button" aria-label="Rotate left">⟲</button><button class="btn sm ghost" id="rotr" type="button" aria-label="Rotate right">⟳</button></span>':''}${draft.orig?'<button class="btn sm ghost" id="redo" type="button">Redo cut-out</button>':''}${draft.img&&!draft._new?'<button class="btn sm ghost" id="gm-send" type="button">✨ Send to Gemini</button>':''}</div>
   <details class="ed-more"><summary>Photo options</summary>
     <label class="sw2 small"><input type="checkbox" id="keepbg" ${draft.keepBg?'checked':''}> Keep background</label>
-    ${draft.img&&!draft._new?'<label class="sw2 small"><input type="checkbox" id="keepcol"> Keep old colours when replacing</label><p class="small muted">Flat-lay prompt: copy it, open the free Gemini app, attach this item\'s photo and paste. Save the result, then tap Replace photo.</p>':''}
+    ${draft.img&&!draft._new?'<label class="sw2 small"><input type="checkbox" id="keepcol"> Keep old colours when replacing</label><p class="small muted">Send to Gemini shares this photo and the prompt with the Gemini app (the prompt is copied too). When it is done, share the new picture back to Closet, or save it and tap Replace photo.</p><button class="btn sm ghost" id="gm-copy" type="button">Copy prompt only</button>':''}
   </details>
   <div class="ed-grid">
     <span>Type</span>${opt('type',Object.entries(TYPES).map(([k,v])=>[k,v.label]))}
@@ -1328,8 +1328,8 @@ function openItem(it){
   const sb=$('#sheet-body');
   sb.querySelectorAll('.opts').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=g.dataset.k;draft[k]=k==='type'?b.dataset.v:+b.dataset.v;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(k==='type')$('#wpw').classList.toggle('hide',draft.type!=='outer')});
   $('#i-col').oninput=e=>{draft.color=e.target.value;if(draft.colors&&draft.colors[0])draft.colors[0].h=draft.color;$('#i-cn').textContent=colourName(draft.color);$('#i-sw').innerHTML=swatches(draft)};
-  const gm=$('#gm-copy');gm&&(gm.onclick=async()=>{const kind={top:'shirt or top',bottom:'trousers',layer:'sweater or layer',outer:'jacket',shoes:'pair of shoes'}[draft.type]||'garment';
-    const t=`Turn this phone photo into a professional e-commerce product photo of the same ${kind}. Remove the whole original background, including anything visible through gaps such as between the sleeves and the body. Show the item from directly above, straight, symmetrical and centred, perfectly steamed and laid flat with no wrinkles${draft.type==='shoes'?', with both shoes side by side':''}. Use a plain white background with soft, even studio light and a gentle shadow. Correct any colour cast from the room lighting, but keep the item's true colour. Keep the exact fabric texture, pattern, shape, buttons, pockets, stitching, labels and logos. Do not add or remove any details, and add no text, hanger or person. Show the whole item in the frame.`;
+  const gs=$('#gm-send');gs&&(gs.onclick=()=>sendToGemini(draft));
+  const gm=$('#gm-copy');gm&&(gm.onclick=async()=>{const t=geminiPrompt(draft);
     try{await navigator.clipboard.writeText(t);toast('Prompt copied. Open Gemini, attach the photo and paste.')}catch{sheet(`<div class="hd"><h2>Prompt</h2><button class="x" data-close aria-label="Close">×</button></div><p class="small" style="user-select:all">${esc(t)}</p>`)}});
   $('#keepbg').onchange=e=>{draft.keepBg=e.target.checked;if(draft.orig)processPhoto();else if(draft.img&&draft.keepBg)toast('This item was saved before originals were kept. Use Replace photo to change it.')};
   const rd=$('#redo');rd&&(rd.onclick=()=>processPhoto());
@@ -1374,7 +1374,8 @@ async function processPhoto(){if(!draft||!draft.orig)return;
       $('#rotl').onclick=()=>rot(-1);$('#rotr').onclick=()=>rot(1)}
   }catch(err){console.warn(err);drop.innerHTML='<p class="msg">That photo could not be read. Try another one.</p>'}
   save.disabled=!draft||!draft.img}
-$('#pick').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!draft)return;
+$('#pick').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!draft)return;await usePhotoFile(f)};
+async function usePhotoFile(f){
   try{const c=await downscale(f,1280);draft.orig=c.toDataURL('image/jpeg',.85)}catch{$('#drop').innerHTML='<p class="msg">That photo could not be read. Try another one.</p>';return}
   await processPhoto()};
 
@@ -1562,6 +1563,13 @@ $('#imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
 
 /* ----- sheet ----- */
 const dlg=$('#sheet');
+function geminiPrompt(draft){const kind={top:'shirt or top',bottom:'trousers',layer:'sweater or layer',outer:'jacket',shoes:'pair of shoes'}[draft.type]||'garment';return `Turn this phone photo into a professional e-commerce product photo of the same ${kind}. Remove the whole original background, including anything visible through gaps such as between the sleeves and the body. Show the item from directly above, straight, symmetrical and centred, perfectly steamed and laid flat with no wrinkles${draft.type==='shoes'?', with both shoes side by side':''}. Use a plain white background with soft, even studio light and a gentle shadow. Correct any colour cast from the room lighting, but keep the item's true colour. Keep the exact fabric texture, pattern, shape, buttons, pockets, stitching, labels and logos. Do not add or remove any details, and add no text, hanger or person. Show the whole item in the frame.`}
+async function sendToGemini(draft){/* share the photo with the prompt; the prompt is also copied in case the app keeps only the picture */
+  const t=geminiPrompt(draft);try{await navigator.clipboard.writeText(t)}catch{}
+  try{const src=draft.orig||draft.img,blob=await (await fetch(src)).blob(),ext=blob.type.includes('png')?'png':blob.type.includes('webp')?'webp':'jpg';
+    const file=new File([blob],(draft.name||'item').replace(/[^\w-]+/g,'-')+'.'+ext,{type:blob.type||'image/jpeg'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:t});toast('Prompt also copied: paste it in Gemini if it is missing.');return}}catch(e){if(e&&e.name==='AbortError')return;console.warn(e)}
+  toast('Prompt copied. Open Gemini, attach the photo and paste.')}
 function zoomImg(src){/* full screen viewer: pinch or double-tap to zoom, drag to move, tap outside or × to close */
   const z=document.createElement('div');z.className='zoom';z.innerHTML=`<img src="${esc(src)}" alt=""><button class="x" aria-label="Close">×</button>`;(dlg.open?dlg:document.body).append(z);
   const im=z.querySelector('img');let sc=1,tx=0,ty=0,pts=new Map(),start=null,lastTap=0,moved=false;
@@ -1610,11 +1618,20 @@ function tick(){const now=new Date(),k=dkey(now),h=now.getHours();ST.notified[k]
 
 /* ----- boot ----- */
 addEventListener('hashchange',nav);
+/* a picture shared to Closet from Gemini or the gallery (installed app only): the service worker keeps it, then you pick the item */
+async function takeShared(){if(!location.hash.startsWith('#shared'))return;history.replaceState(null,'',location.pathname+'#closet');
+  let f=null;try{const c=await caches.open('closet-share'),res=await c.match('shared');if(res){const b=await res.blob();f=new File([b],'shared.'+(b.type.split('/')[1]||'jpg'),{type:b.type});await c.delete('shared')}}catch(e){console.warn(e)}
+  if(!f){toast('No picture was received.');return}
+  route='closet';render();const list=items.slice().sort(byOrder);
+  sheet(`<div class="hd"><h2>Use this picture for…</h2><button class="x" data-close aria-label="Close">×</button></div><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(84px,1fr))"><button class="card" data-sh="new"><div class="im" style="display:flex;align-items:center;justify-content:center;font-size:30px">+</div><span class="nm">New item</span></button>${list.map(i=>`<button class="card" data-sh="${esc(i.id)}"><div class="im"><img src="${esc(i.img)}" alt=""></div><span class="nm">${esc(i.name)}</span></button>`).join('')}</div>`);
+  $('#sheet-body').querySelectorAll('[data-sh]').forEach(b=>b.onclick=async()=>{const id=b.dataset.sh;openItem(id==='new'?null:byId(id));await usePhotoFile(f)})}
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#shared'))takeShared()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e));
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);
   if(m&&m[1]!==APPV&&sessionStorage.getItem('closet.upd')!==m[1]){sessionStorage.setItem('closet.upd',m[1]);location.replace(location.pathname+'?v='+encodeURIComponent(m[1])+location.hash)}}catch{}}
 setTimeout(checkUpdate,1500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});window.__closet={palette,colourName,harmonyItems,loadImg,hsl,enhance,mainCol};
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'){armAutoBackup();await loadWeather();if(route==='today')render()}});
-(async()=>{await loadItems();if(S.engine!==ENGINE){clearPlans();saveST();S.engine=ENGINE;saveS()}
+(async()=>{await loadItems();setTimeout(takeShared,300);if(S.engine!==ENGINE){clearPlans();saveST();S.engine=ENGINE;saveS()}
   if(!S.cfix4){for(const it of items){if(it.sample||it.type!=='shoes')continue;try{const im=await loadImg(it.img),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);const pal=palette(c,'shoes');if(pal){it.colors=pal;it.color=mainCol(pal,'shoes');autoRename(it);await putItem(it)}}catch(e){console.warn(e)}}S.cfix4=1;saveS();clearPlans();saveST()}if(!S.cfix3){const AU=AUTO_NAMES;
   for(const it of items){const m=it.name&&it.name.match(/^(.+?) (top|bottom|layer|outerwear|shoes)( \d+)?$/i);if(!m||!AU.has(m[1])||!it.color)continue;const nn=colourName(it.color);if(nn!==m[1]){it.name=nn+' '+m[2]+(m[3]||'');await putItem(it)}}
   S.cfix3=1;saveS()}if(!S.cfix2){const auto=new Set(['Black','White','Grey','Charcoal','Navy','Blue','Light blue','Denim','Green','Dark green','Olive','Khaki','Beige','Brown','Dark brown','Burgundy','Red','Pink','Yellow','Mustard','Orange','Purple','Teal','Lavender','Cream','Light grey','Camel','Taupe','Cognac']);
