@@ -211,7 +211,8 @@ nav.tabs .n{font-size:10px;padding:0 5px;background:var(--acc)}
 /* cards: white on ivory, hairline border */
 .card,.li,.brief,.rate,.step,.empty,.alt,.board{background:var(--panel);border:1px solid var(--line)}
 /* adhkar: lighter, smaller */
-.dhikr{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:8px 0 6px;margin:0 0 8px}
+.dhikr{background:linear-gradient(135deg,#235843,#123628);color:#f6f0e2;border:1px solid #2f6b53;border-radius:16px;padding:8px 0 6px;margin:0 0 8px;box-shadow:0 4px 14px #0b2a1f33}
+.dhikr .dm{color:#e3cf98;opacity:.9!important}.dhikr .dots button{background:#e3cf98}
 .dhikr .dt{font-size:16.5px;line-height:1.6}
 .dhikr .dm{font-size:11px;opacity:.6}
 .dots{margin-top:4px}.dots button{width:5px;height:5px}.dots button[aria-current=true]{width:14px}
@@ -378,6 +379,7 @@ const LS={get(k,d){try{const v=localStorage.getItem('closet.'+k);return v?JSON.p
 const DEF_SETTINGS={place:null,morningHour:8,leaveHour:17,eveningHour:19,limits:Object.fromEntries(Object.entries(TYPES).map(([k,v])=>[k,v.limit])),remind:false};
 let S=Object.assign({},DEF_SETTINGS,LS.get('settings',{}));
 document.getElementById('premium').disabled=!!S.classic;
+const ENGINE=2;
 S.limits=Object.assign({},DEF_SETTINGS.limits,S.limits||{});
 let ST=Object.assign({important:{},plan:{},worn:{},manual:{},notified:{}},LS.get('state',{}));
 const saveS=()=>LS.set('settings',S);
@@ -736,7 +738,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 match-2';
+const APPV='2026-12-25 match-3';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -1477,7 +1479,7 @@ async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?
   if(m&&m[1]!==APPV&&sessionStorage.getItem('closet.upd')!==m[1]){sessionStorage.setItem('closet.upd',m[1]);location.replace(location.pathname+'?v='+encodeURIComponent(m[1])+location.hash)}}catch{}}
 setTimeout(checkUpdate,1500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});window.__closet={palette,colourName,harmonyItems,loadImg,hsl,enhance};
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'){armAutoBackup();await loadWeather();if(route==='today')render()}});
-(async()=>{await loadItems();if(!S.cfix3){const AU=AUTO_NAMES;
+(async()=>{await loadItems();if(S.engine!==ENGINE){clearPlans();saveST();S.engine=ENGINE;saveS()}if(!S.cfix3){const AU=AUTO_NAMES;
   for(const it of items){const m=it.name&&it.name.match(/^(.+?) (top|bottom|layer|outerwear|shoes)( \d+)?$/i);if(!m||!AU.has(m[1])||!it.color)continue;const nn=colourName(it.color);if(nn!==m[1]){it.name=nn+' '+m[2]+(m[3]||'');await putItem(it)}}
   S.cfix3=1;saveS()}if(!S.cfix2){const auto=new Set(['Black','White','Grey','Charcoal','Navy','Blue','Light blue','Denim','Green','Dark green','Olive','Khaki','Beige','Brown','Dark brown','Burgundy','Red','Pink','Yellow','Mustard','Orange','Purple','Teal','Lavender','Cream','Light grey','Camel','Taupe','Cognac']);
   for(const it of items){if(it.sample)continue;try{const im=await loadImg(it.img),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);const pal=palette(c);if(pal){it.colors=pal;it.color=mainCol(pal,it.type)}
