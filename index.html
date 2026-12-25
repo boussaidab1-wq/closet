@@ -13,7 +13,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Instrument+Serif&family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
 <style>
 :root{--well:light-dark(#f3f1ed,#e8e5df);--wellInk:#3a3833;color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2f0ec);--mute:light-dark(#62605b,#a9a59e);--panel:light-dark(#efece7,#1f1e1c);--panel2:light-dark(#e2ded7,#2a2926);--line:light-dark(#d9d5ce,#34322f);--acc:#ff5a36;--accInk:#ffffff;--ok:light-dark(#1d7a4a,#5fd39a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -177,6 +177,109 @@ dialog::backdrop{background:#0008}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<style id="premium">
+/* Premium, compact look (2026-12-25). Settings → More → Look → Classic turns this whole block off. */
+:root{--bg:light-dark(#f6f4f0,#0d0d0c);--ink:light-dark(#1a1917,#f1ede6);--mute:light-dark(#7a756d,#958f86);--panel:light-dark(#ffffff,#171716);--panel2:light-dark(#efebe4,#232220);--line:light-dark(#e7e2da,#2a2926);--well:light-dark(#f3f0ea,#ebe7e0);--acc:light-dark(#b4532f,#e0875f);--accInk:#fff;--serif:'Instrument Serif','Cormorant Garamond',Georgia,serif}
+body{font-size:14px;line-height:1.4;letter-spacing:-.005em}
+h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.015em}
+h1{font-family:var(--serif);font-weight:400;font-size:30px;letter-spacing:-.01em}
+h2{font-size:15px;font-weight:600}h3{font-size:14px;font-weight:600}
+button,input,select{font-size:15px}
+.wrap{padding:0 max(12px,env(safe-area-inset-left)) 74px max(12px,env(safe-area-inset-right))}
+header.top{padding:max(8px,env(safe-area-inset-top)) 0 6px}
+.brand{font-family:var(--serif);font-weight:400;font-size:26px;letter-spacing:0;line-height:1}
+.brand b{color:var(--acc)}
+header.top .date{font-size:11.5px;letter-spacing:.02em;margin-top:1px}
+#hdr-act .btn{min-height:32px;font-size:13px;padding:0 12px}
+nav.tabs{background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);border-top:1px solid var(--line)}
+nav.tabs a{min-height:50px;padding:7px 2px 6px;font-size:10.5px;font-weight:500;letter-spacing:.01em;gap:2px}
+nav.tabs a svg{width:21px;height:21px;stroke-width:1.5}
+nav.tabs a[aria-current=page]{color:var(--ink);font-weight:600}
+nav.tabs a[aria-current=page] svg{stroke:var(--ink)}
+nav.tabs .n{font-size:10px;padding:0 5px;background:var(--acc)}
+/* buttons: slim pills, ink for the main action */
+.btn{min-height:40px;padding:0 16px;border-radius:99px;font-size:14px;font-weight:600;background:var(--panel2);gap:6px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn.dark{background:var(--ink);color:var(--bg)}
+.btn.sm{min-height:30px;padding:0 12px;font-size:12.5px;border-radius:99px}
+.btn.ghost{background:transparent;border:1px solid var(--line)}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:7px 10px;font-size:13px}
+.done{border-radius:14px;padding:7px 10px;font-size:13px}
+.row{gap:8px}
+.small{font-size:12.5px}
+/* cards: white on ivory, hairline border */
+.card,.li,.brief,.rate,.step,.empty,.alt,.board{background:var(--panel);border:1px solid var(--line)}
+/* adhkar: lighter, smaller */
+.dhikr{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:8px 0 6px;margin:0 0 8px}
+.dhikr .dt{font-size:16.5px;line-height:1.6}
+.dhikr .dm{font-size:11px;opacity:.6}
+.dots{margin-top:4px}.dots button{width:5px;height:5px}.dots button[aria-current=true]{width:14px}
+.seg{border-radius:99px;padding:2px;background:var(--panel2)}
+.seg button{min-height:28px;padding:0 14px;border-radius:99px;font-size:12.5px}
+/* weather: one block, scene and hours joined */
+.wx.scene{border-radius:18px 18px 0 0;padding:10px 12px 8px;margin-bottom:0;min-height:96px}
+.wx .t{font-family:var(--serif);font-weight:400;font-size:52px;letter-spacing:-.02em;line-height:.85}
+.wx .lo{font-size:.45em}
+.wx .d{font-size:12px;line-height:1.35}
+.wx .chip{font-size:10.5px;padding:1px 8px;margin:0 0 4px;font-weight:600}
+.hourly{border-radius:0 0 18px 18px;margin:0 0 8px;padding:6px 0 6px}
+.hr>div{width:48px}.hr .hi{width:22px;height:22px}.hr small{font-size:9.5px}.hr b{font-size:11px}
+.wd{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px;margin:6px 12px 0;padding-top:4px}
+.wd div{padding:3px 0;font-size:11px;flex-direction:column;gap:0;border-bottom:0}.wd dt{opacity:.75;font-size:10px;text-transform:uppercase;letter-spacing:.04em}.wd dd{font-weight:600;font-size:12.5px}
+/* briefing */
+.brief{border-radius:14px;padding:8px 10px;gap:8px;margin:0 0 8px}.brief h3{font-size:13px}.brief p{font-size:12px;line-height:1.4;color:var(--mute)}.brief .btn{min-width:0;min-height:32px;font-size:12.5px;padding:0 14px}
+/* outfit */
+.board{padding:8px;border-radius:18px}
+.board .lab{margin-bottom:6px}
+.tag{font-size:10.5px;font-weight:600;padding:2px 8px;letter-spacing:.03em;text-transform:uppercase;background:var(--panel2)}
+.tag.acc{background:var(--acc);color:#fff}
+.fit{max-height:60vh;border-radius:12px}
+.fitnames{font-size:11.5px;margin:6px 2px 0}
+.why{font-size:11.5px;margin-top:3px;font-style:italic}
+.acts{gap:6px;margin-top:8px}.acts .btn{flex:1 1 120px}
+#own{width:100%;margin-top:6px;min-height:34px;font-size:13px}
+.stage{gap:10px}
+.alts{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.alts>.note{grid-column:1/-1}
+.alt{border-radius:14px;padding:6px;border-width:1px}
+.alt[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.alt .tag{font-size:9.5px;padding:1px 6px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+.alt .mini{height:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:5px}
+.alt .mini img{width:100%;height:auto;aspect-ratio:1;padding:2px;border-radius:5px}
+.ask{border-radius:16px;padding:10px;gap:6px}
+/* closet */
+.chips{gap:6px;padding:0 0 10px}
+.chips button{min-height:30px;padding:0 12px;font-size:12.5px;font-weight:500;background:transparent;border:1px solid var(--line)}
+.chips button[aria-pressed=true]{border-color:var(--ink)}
+.grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.card{border-radius:14px;padding:5px 5px 7px;gap:3px}
+.card .im{border-radius:10px;padding:7%}
+.card .nm{font-size:12px;font-weight:500;padding:0 2px}
+.card .meta{font-size:10.5px;padding:0 2px;gap:4px}
+.dot{width:9px;height:9px}
+.bar{height:3px;margin:0 2px}
+.card .flag{font-size:10px;padding:0 6px;top:9px;right:9px}
+/* laundry */
+.big{font-family:var(--serif);font-weight:400;font-size:56px;letter-spacing:-.02em}
+.list{gap:6px}.li{border-radius:12px;padding:5px 6px;grid-template-columns:40px minmax(0,1fr) auto}.li img{width:40px;height:40px}
+/* history */
+.cal{gap:3px}.cd{border-radius:7px;background:var(--panel);border:1px solid var(--line)}.cw{font-size:10px;letter-spacing:.06em}
+/* settings */
+.step{border-radius:16px;padding:10px 12px;margin:0 0 8px;gap:6px}
+.step h2{font-size:14px;gap:8px}.step h2 b{width:22px;height:22px;font-size:11px}
+.more{padding:4px 0}.more summary{min-height:38px;font-weight:500;font-size:14px}
+label.f{font-size:13px;font-weight:500;gap:4px}
+input[type=text],input[type=number],input[type=search],select,input[type=time]{min-height:38px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:14px}
+.sw2{min-height:36px;gap:10px;font-size:13.5px}.sw2 input{width:18px;height:18px}
+/* sheets */
+dialog{border-radius:22px}
+.sh{padding:12px 12px calc(12px + env(safe-area-inset-bottom));gap:8px}
+.drop{min-height:150px;border-radius:16px}.drop img{max-height:190px}
+.opts{gap:5px}.opts button{min-height:30px;padding:0 11px;border-radius:99px;font-size:12.5px;font-weight:500;background:transparent;border:1px solid var(--line)}
+.opts button[aria-pressed=true]{border-color:var(--ink)}
+.x{width:32px;height:32px;font-size:18px}
+.toast{border-radius:99px;padding:8px 16px;font-size:13px}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -237,6 +340,7 @@ const FORM=['Casual','Smart','Professional'];
 const LS={get(k,d){try{const v=localStorage.getItem('closet.'+k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem('closet.'+k,JSON.stringify(v))}catch(e){toast('Could not save on this device')}}};
 const DEF_SETTINGS={place:null,morningHour:8,leaveHour:17,eveningHour:19,limits:Object.fromEntries(Object.entries(TYPES).map(([k,v])=>[k,v.limit])),remind:false};
 let S=Object.assign({},DEF_SETTINGS,LS.get('settings',{}));
+document.getElementById('premium').disabled=!!S.classic;
 S.limits=Object.assign({},DEF_SETTINGS.limits,S.limits||{});
 let ST=Object.assign({important:{},plan:{},worn:{},manual:{},notified:{}},LS.get('state',{}));
 const saveS=()=>LS.set('settings',S);
@@ -558,7 +662,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 look-5';
+const APPV='2026-12-25 premium-1';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -907,7 +1011,7 @@ function vToday(){
       <p class="why">${esc(reason(o,w))}</p></div>
       ${worn?`<div class="done" style="margin-top:12px"><span>Logged as worn ${dayView==='today'?'today':NX}. Wear counts are updated.</span><button class="btn sm" id="unwear">Undo</button></div>`
         :dayView==='tomorrow'&&p.locked?`<div class="done" style="margin-top:12px"><span>Planned for ${NX}. Tap "Wearing this" in the morning to log it.</span><button class="btn sm" id="unlock">Change</button></div>`
-        :`<div class="acts"><button class="btn pri" id="wear">${dayView==='today'?'Wearing this':'Plan this for '+NX}</button><button class="btn" id="shuffle">Show different options</button></div>${dayView==='today'?'<button class="btn ghost" id="own" style="width:100%;margin-top:10px">I wore something else</button>':''}`}`
+        :`<div class="acts"><button class="btn pri" id="wear">${dayView==='today'?'Wearing this':'Plan this for '+NX}</button><button class="btn" id="shuffle">Other options</button></div>${dayView==='today'?'<button class="btn ghost" id="own" style="width:100%;margin-top:10px">I wore something else</button>':''}`}`
       :`<div class="empty"><h2>Not enough clean clothes.</h2><p class="muted">Every top or bottom is in the laundry. Mark some clean on the Laundry tab.</p><a class="btn pri" href="#laundry">Go to laundry</a></div>`}
     </div>
     <div class="alts">
@@ -1161,7 +1265,9 @@ function vSetup(){
   <details class="more"><summary>Notifications</summary><label class="sw2"><input type="checkbox" id="rem" ${S.remind?'checked':''}> Notify me at leave time and in the evening</label></details>
   <details class="more"><summary>Backup file and data</summary><div class="row"><button class="btn sm" id="exp">Save a backup file</button><button class="btn sm" id="impb">Restore from backup</button></div>
     <div class="row">${items.some(i=>i.sample)?'<button class="btn sm" id="rms">Remove sample items</button>':'<button class="btn sm" id="ads">Add sample items</button>'}<button class="btn sm ghost" id="wipe">Delete everything</button></div></details>
+  <details class="more"><summary>Look</summary><label class="sw2"><input type="checkbox" id="s-classic" ${S.classic?'checked':''}> Classic look (the bigger design from before)</label></details>
   <p class="muted small" style="margin-top:14px">App version ${APPV}</p>`;
+  $('#s-classic').onchange=e=>{S.classic=e.target.checked;saveS();document.getElementById('premium').disabled=S.classic;render()};
   $('#cp-url').onclick=async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);toast('Copied: '+u)}catch{toast(u)}};
   $('#alarm-done').onchange=e=>{S.alarmDone=e.target.checked;saveS();render()};
   const setPlace=async(name,lat,lon)=>{S.place={name,lat:+(+lat).toFixed(3),lon:+(+lon).toFixed(3)};saveS();clearPlans();saveST();toast('Workplace set: '+name);render();await loadWeather(true);render()};
