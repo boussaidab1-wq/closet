@@ -94,24 +94,23 @@ a.btn{color:inherit;text-decoration:none}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:20px;background:var(--bg);color:var(--ink)}
 .tag.pro{background:var(--ink);color:var(--bg)}
 .tag.acc{background:var(--acc);color:#fff}
-.fit{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(44px,auto);gap:4px;min-height:250px}
-.pc{position:relative;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:8px;background:var(--well);transition:filter .15s}
-.pc:hover{filter:brightness(.97)}
-.pc img{max-height:100%;width:auto;object-fit:contain;filter:drop-shadow(0 6px 8px #0003)}
-.pc .nm{position:absolute;left:6px;bottom:4px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--bg) 85%,transparent);padding:1px 8px;border-radius:8px;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pc .sw{position:absolute;right:4px;top:4px;width:26px;height:26px;border-radius:50%;background:var(--bg);display:flex;align-items:center;justify-content:center;opacity:.85}
-.pc .sw svg{width:16px;height:16px;stroke:var(--ink);fill:none;stroke-width:2}
-.pc.top{grid-column:1/4;grid-row:1/4}
-.pc.layer{grid-column:4/7;grid-row:1/3}
-.pc.outer{grid-column:4/7;grid-row:3/5}
-.pc.bottom{grid-column:1/4;grid-row:4/7}
-.pc.shoes{grid-column:4/7;grid-row:5/7}
-.fit.nolayer .pc.outer{grid-row:1/4}
-.fit.noouter .pc.layer{grid-row:1/4}
-.fit.nolayer.noouter .pc.shoes{grid-row:4/7}
-.fit.nolayer.noouter .pc.top{grid-column:1/7;grid-row:1/4}
-.fit.nolayer.noouter .pc.bottom{grid-column:1/4}
-.pc img{max-height:min(100%,150px)}
+/* the look: pieces placed as worn, one picture, no tiles */
+.fit{position:relative;aspect-ratio:3/4;max-height:72vh;margin:0 auto;border-radius:14px;background:radial-gradient(120% 90% at 50% 35%,light-dark(#faf9f6,#f1efea),light-dark(#e9e6e0,#dcd8d0));overflow:hidden}
+.pc{position:absolute;padding:0;background:none;border-radius:0;display:block;transition:transform .15s}
+.pc:active{transform:scale(.97)}
+.pc img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 10px #0003)}
+.pc .nm{display:none}
+.pc .sw{position:absolute;right:2%;top:2%;width:24px;height:24px;border-radius:50%;background:#fffd;display:flex;align-items:center;justify-content:center;opacity:.8;box-shadow:0 1px 3px #0002}
+.pc .sw svg{width:14px;height:14px;stroke:#141414;fill:none;stroke-width:2}
+.pc.outer{left:50%;top:2%;width:48%;height:46%;z-index:1}
+.pc.top{left:4%;top:3%;width:52%;height:42%;z-index:2}
+.pc.layer{left:15%;top:9%;width:50%;height:40%;z-index:3}
+.pc.bottom{left:16%;top:43%;width:46%;height:54%;z-index:1}
+.pc.shoes{left:58%;top:70%;width:38%;height:26%;z-index:4}
+.fit.noouter .pc.top{left:14%;width:54%}.fit.noouter .pc.layer{left:28%;width:52%}.fit.noouter .pc.bottom{left:24%}.fit.noouter .pc.shoes{left:60%}
+.fit.nolayer .pc.top{left:8%;top:3%;width:56%;height:44%}
+.fit.nolayer.noouter .pc.top{left:20%;width:60%}.fit.nolayer.noouter .pc.bottom{left:22%}
+.fitnames{font-size:12px;color:var(--mute);margin:6px 2px 0;line-height:1.5}
 .why{margin-top:6px;font-size:12px;color:var(--mute)}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .acts .btn{flex:1 1 130px}
@@ -266,6 +265,7 @@ function labOf(hex){const [R,G,B]=hex2rgb(hex).map(v=>{v/=255;return v>.04045?((
   let x=(R*.4124+G*.3576+B*.1805)/.95047,y=R*.2126+G*.7152+B*.0722,z=(R*.0193+G*.1192+B*.9505)/1.08883;const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;x=f(x);y=f(y);z=f(z);return [116*y-16,500*(x-y),200*(y-z)]}
 const CNAMES=[['Navy','#1f2a44'],['Blue','#2f5fb3'],['Light blue','#a9c4e4'],['Denim','#4a6a8f'],['Green','#2e7d4f'],['Dark green','#1f3d2b'],['Olive','#5c6340'],['Khaki','#b5a77a'],['Burgundy','#6e1f2b'],['Red','#c62f2f'],['Pink','#e8a1b3'],['Yellow','#e8c547'],['Mustard','#c9a02c'],['Orange','#e07a2f'],['Purple','#6d4a8f'],['Teal','#1f6f6f'],['Lavender','#b7a6d6']];
 function colourName(hex){const [L,A,B]=labOf(hex),C=Math.hypot(A,B),h=(Math.atan2(B,A)*180/Math.PI+360)%360;
+  if(L<30&&C>=4.5&&h>=15&&h<90&&C<40)return 'Dark brown';
   if(C<7||(L<14&&C<14)){if(L>88)return 'White';if(L>72)return B>5?'Cream':'Light grey';if(L>40)return 'Grey';if(L>24)return 'Charcoal';return h>200&&h<290&&C>4&&L>10?'Navy':'Black'}
   if(h>=20&&h<95&&C<45){/* browns, tans, beiges */if(L<45)return 'Brown';if(L<72&&C>22)return 'Camel';if(L<62)return 'Taupe';return C>14?'Beige':L>85?'Cream':'Beige'}
   if(h>=200&&h<300&&L<32)return 'Navy';
@@ -279,6 +279,7 @@ function harmonyItems(its){/* items can have up to 3 colours; a patterned piece 
   if(G.length===2){let d=Math.abs(G[0].h-G[1].h);d=Math.min(d,360-d);if(d<35)return .6;if(d>150)return .2;
     return its.some((_,ix)=>G.every(g=>g.o.has(ix)))?.4:-1}
   return its.some((_,ix)=>G.every(g=>g.o.has(ix)))?.2:-1.6}
+const mainCol=(pal,type)=>{if(type==='shoes'){/* insoles and shine are light: prefer the darker main part */const d=pal.filter(x=>labOf(x.h)[0]<70&&x.p>=.2);if(d.length&&labOf(pal[0].h)[0]>=70)return d[0].h}return pal[0].h};
 function palette(c){/* 1 to 3 main colours of the item, with their share */
   const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data,px=[],st=Math.max(1,Math.floor(Math.sqrt(W*H/6000)));
   for(let y=0;y<H;y+=st)for(let x=0;x<W;x+=st){const i=(y*W+x)*4;if(d[i+3]>200)px.push([d[i],d[i+1],d[i+2]])}
@@ -291,7 +292,7 @@ function palette(c){/* 1 to 3 main colours of the item, with their share */
   let cl=C.filter(c2=>c2[3]>0).map(c2=>({h:rgb2hex(c2[0],c2[1],c2[2]),n:c2[3]}));
   const m=[];for(const c2 of cl.sort((a,b)=>b.n-a.n)){const nm=colourName(c2.h),same=m.find(x=>colourName(x.h)===nm);if(same)same.n+=c2.n;else m.push(c2)}/* merge shades of the same colour */
   const tot=px.length;return m.sort((a,b)=>b.n-a.n).map(x=>({h:x.h,p:Math.round(x.n/tot*100)/100})).filter((x,i)=>i===0||x.p>=.12).slice(0,3)}
-const fam=hex=>{const n=colourName(hex);return n==='Cream'||n==='White'?'light':n==='Light grey'||n==='Grey'||n==='Charcoal'?'grey':n==='Black'?'black':n==='Brown'||n==='Camel'||n==='Taupe'||n==='Beige'||n==='Khaki'?'brown':n};
+const fam=hex=>{const n=colourName(hex);return n==='Cream'||n==='White'?'light':n==='Light grey'||n==='Grey'||n==='Charcoal'?'grey':n==='Black'?'black':n==='Brown'||n==='Dark brown'||n==='Camel'||n==='Taupe'||n==='Beige'||n==='Khaki'?'brown':n};
 const busy=it=>colsOf(it).filter(c=>c.p>=.2).length>=2&&new Set(colsOf(it).filter(c=>c.p>=.2).map(c=>fam(c.h))).size>=2;
 function styleRules(top,bot,sh,lay,out){let s=0;const pcs=[top,bot,lay,out].filter(Boolean);
   /* black shoes with a brown jacket or brown trousers, and brown shoes with black trousers: classic clash */
@@ -562,7 +563,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 flatlay-2';
+const APPV='2026-12-25 look-1';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -817,7 +818,7 @@ async function finish(src,opt={}){/* straighten, crop to the item, shrink, find 
   const o=document.createElement('canvas');o.width=Math.round(cw*s);o.height=Math.round(ch*s);o.getContext('2d').drawImage(c,x0,y0,cw,ch,0,0,o.width,o.height);
   const enh=S.enhance!==false&&enhance(o);const pal=palette(o);
   let url=o.toDataURL('image/webp',.9);if(!url.startsWith('data:image/webp'))url=o.toDataURL('image/png');
-  return {img:url,color:pal?pal[0].h:n?rgb2hex(r/n,g/n,b/n):'#888888',colors:pal||undefined,enh}}
+  return {img:url,color:pal?mainCol(pal,opt.type):n?rgb2hex(r/n,g/n,b/n):'#888888',colors:pal||undefined,enh}}
 
 /* ---------- sample closet (drawn) ---------- */
 const SHAPES={
@@ -906,6 +907,7 @@ function vToday(){
     <div>
       ${o?`<div class="board"><div class="lab"><span class="tag ${KIND[o.kind][1]}">${KIND[o.kind][0]}</span>${worn||p.locked?'':'<span class="small muted">Tap an item to swap it</span>'}</div>
       <div class="fit ${o.ids.layer?'':'nolayer'} ${o.ids.outer?'':'noouter'}">${['top','layer','outer','bottom','shoes'].map(r=>o.ids[r]?pieceHtml(r,o.ids[r],!worn&&!p.locked):'').join('')}</div>
+      <p class="fitnames">${['outer','layer','top','bottom','shoes'].map(r=>o.ids[r]&&byId(o.ids[r])).filter(Boolean).map(i=>esc(i.name)).join(' · ')}</p>
       <p class="why">${esc(reason(o,w))}</p></div>
       ${worn?`<div class="done" style="margin-top:12px"><span>Logged as worn ${dayView==='today'?'today':NX}. Wear counts are updated.</span><button class="btn sm" id="unwear">Undo</button></div>`
         :dayView==='tomorrow'&&p.locked?`<div class="done" style="margin-top:12px"><span>Planned for ${NX}. Tap "Wearing this" in the morning to log it.</span><button class="btn sm" id="unlock">Change</button></div>`
@@ -993,7 +995,7 @@ function openItem(it){
   const opt=(key,arr)=>`<div class="opts" role="group" data-k="${key}">${arr.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${String(draft[key])===String(v)}">${l}</button>`).join('')}</div>`;
   sheet(`<div class="hd"><h2>${it?'Edit item':'Add item'}</h2><button class="x" data-close aria-label="Close">×</button></div>
   <div class="drop" id="drop">${draft.img?`<img src="${esc(draft.img)}" alt="">`:'<p><strong>Choose a photo</strong></p><p class="small muted">On your phone this can open the camera.<br>Plain background works best.</p>'}</div>
-  ${draft.img&&!draft._new?`<div class="note small" style="display:grid;gap:6px"><span><strong>Want a steamed, flat-lay photo?</strong> Copy the prompt, open the Gemini app, attach this item's photo and paste. Save the result, then tap Replace photo.</span><div class="row"><button class="btn sm dark" id="gm-copy" type="button">Copy prompt</button><label class="sw2 small"><input type="checkbox" id="keepcol" checked> Keep colour labels when replacing</label></div></div>`:''}
+  ${draft.img&&!draft._new?`<div class="note small" style="display:grid;gap:6px"><span><strong>Want a steamed, flat-lay photo?</strong> Copy the prompt, open the Gemini app, attach this item's photo and paste. Save the result, then tap Replace photo.</span><div class="row"><button class="btn sm dark" id="gm-copy" type="button">Copy prompt</button><label class="sw2 small"><input type="checkbox" id="keepcol"> Keep old colours when replacing</label></div></div>`:''}
   <div class="row"><button class="btn" id="photo">${draft.img?'Replace photo':'Choose photo'}</button><label class="sw2 small"><input type="checkbox" id="keepbg" ${draft.keepBg?'checked':''}> Keep background</label>${draft.orig?'<button class="btn sm ghost" id="redo" type="button">Redo cut-out</button>':''}${draft.img?'<span class="row" style="gap:6px"><button class="btn sm ghost" id="rotl" type="button" aria-label="Rotate left">⟲ Rotate</button><button class="btn sm ghost" id="rotr" type="button" aria-label="Rotate right">Rotate ⟳</button></span>':''}</div>
   <label class="f">Name<input type="text" id="i-name" value="${esc(draft.name)}" placeholder="e.g. White oxford shirt" maxlength="60"></label>
   <div class="f"><span>Type</span>${opt('type',Object.entries(TYPES).map(([k,v])=>[k,v.label]))}</div>
@@ -1200,7 +1202,7 @@ function vSetup(){
   $('#enh-all').onclick=async e=>{const b=e.target,m=$('#enh-msg'),list=items.filter(i=>(!i.enh||!i.colors)&&!i.sample);if(!list.length){m.textContent='All photos and colours are up to date.';return}
     b.disabled=true;let n=0,done=0;for(const it of list){m.textContent=`Enhancing ${++n} of ${list.length}…`;await new Promise(r=>setTimeout(r));
       try{if(!it.enh){const u=await enhanceURL(it.img);it.enh=true;if(u){it.img=u;done++;delete it.emb;delete it.embOf}}
-        const im=await loadImg(it.img),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);const pal=palette(c);if(pal){it.colors=pal;it.color=pal[0].h}
+        const im=await loadImg(it.img),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);const pal=palette(c);if(pal){it.colors=pal;it.color=mainCol(pal,it.type)}
         await putItem(it)}catch(err){console.warn(err)}}
     b.disabled=false;m.textContent=`Done. ${done} photo(s) enhanced, colours read for ${list.length} item(s).`;clearPlans();saveST();if(S.ai&&done)aiAnalyse()};
   $('#reproc').onclick=async e=>{const b=e.target;const list=items.filter(i=>i.orig&&!i.keepBg);if(!list.length){toast('No items with a saved original');return}
@@ -1250,7 +1252,10 @@ function tick(){const now=new Date(),k=dkey(now),h=now.getHours();ST.notified[k]
 /* ----- boot ----- */
 addEventListener('hashchange',nav);window.__closet={palette,colourName,harmonyItems,loadImg,hsl};
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'){armAutoBackup();await loadWeather();if(route==='today')render()}});
-(async()=>{await loadItems();if(!S.cfix){const oldNames=['Black','White','Grey','Charcoal','Navy','Blue','Light blue','Denim','Green','Olive','Khaki','Beige','Brown','Burgundy','Red','Pink','Yellow','Orange','Purple'];for(const it of items){const m=oldNames.find(nm=>it.name===nm+' '+TYPES[it.type].label.toLowerCase()||it.name===nm+' '+TYPES[it.type].label);if(m){it.name=colourName(it.color)+' '+TYPES[it.type].label.toLowerCase();await putItem(it)}}S.cfix=1;saveS();clearPlans();saveST()}pruneWorn();nav();armAutoBackup();await loadWeather();if(route==='today')render();if(S.ai)setTimeout(aiAnalyse,1500);tick();setInterval(tick,60e3);setInterval(async()=>{await loadWeather();if(route==='today'&&!dlg.open)render()},30*60e3)})();
+(async()=>{await loadItems();if(!S.cfix2){const auto=new Set(['Black','White','Grey','Charcoal','Navy','Blue','Light blue','Denim','Green','Dark green','Olive','Khaki','Beige','Brown','Dark brown','Burgundy','Red','Pink','Yellow','Mustard','Orange','Purple','Teal','Lavender','Cream','Light grey','Camel','Taupe']);
+  for(const it of items){if(it.sample)continue;try{const im=await loadImg(it.img),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);const pal=palette(c);if(pal){it.colors=pal;it.color=mainCol(pal,it.type)}
+    const m=it.name.match(/^(.+?) (top|bottom|layer|outerwear|shoes)$/i);if(m&&auto.has(m[1]))it.name=colourName(it.color)+' '+TYPES[it.type].label.toLowerCase();await putItem(it)}catch(e){console.warn(e)}}
+  S.cfix2=1;S.cfix=1;saveS();clearPlans();saveST()}if(!S.cfix){const oldNames=['Black','White','Grey','Charcoal','Navy','Blue','Light blue','Denim','Green','Olive','Khaki','Beige','Brown','Burgundy','Red','Pink','Yellow','Orange','Purple'];for(const it of items){const m=oldNames.find(nm=>it.name===nm+' '+TYPES[it.type].label.toLowerCase()||it.name===nm+' '+TYPES[it.type].label);if(m){it.name=colourName(it.color)+' '+TYPES[it.type].label.toLowerCase();await putItem(it)}}S.cfix=1;saveS();clearPlans();saveST()}pruneWorn();nav();armAutoBackup();await loadWeather();if(route==='today')render();if(S.ai)setTimeout(aiAnalyse,1500);tick();setInterval(tick,60e3);setInterval(async()=>{await loadWeather();if(route==='today'&&!dlg.open)render()},30*60e3)})();
 }
 </script>
 </body>
