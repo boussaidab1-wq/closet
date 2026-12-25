@@ -94,31 +94,16 @@ a.btn{color:inherit;text-decoration:none}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:20px;background:var(--bg);color:var(--ink)}
 .tag.pro{background:var(--ink);color:var(--bg)}
 .tag.acc{background:var(--acc);color:#fff}
-/* the look: pieces placed as worn, one picture, no tiles */
-.fit{position:relative;aspect-ratio:5/8;max-height:76vh;margin:0 auto;border-radius:14px;background:radial-gradient(120% 80% at 50% 30%,light-dark(#faf9f6,#f1efea),light-dark(#e9e6e0,#dcd8d0));overflow:hidden}
-.pc{position:absolute;padding:0;background:none;border-radius:0;display:block;transition:transform .15s}
-.pc:active{transform:scale(.98)}
-.pc img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 0;filter:drop-shadow(0 6px 8px #0003)}
-.pc .nm{display:none}
-.pc .sw{position:absolute;right:0;top:0;width:22px;height:22px;border-radius:50%;background:#fffd;display:flex;align-items:center;justify-content:center;opacity:.75;box-shadow:0 1px 3px #0002;z-index:9}
-.pc .sw svg{width:13px;height:13px;stroke:#141414;fill:none;stroke-width:2}
-/* one body on a centre line, jacket whole beside it; tap a piece to swap */
-.pc .sw{display:none}
-.pc.top{left:25%;width:50%;top:3%;height:36%;z-index:2}
-.pc.layer{left:18%;width:64%;top:6%;height:34%;z-index:3}
-.fit.nolayer .pc.top{left:18%;width:64%;top:4%;height:36%}
-.pc.bottom{left:28%;width:44%;top:35%;height:49%;z-index:1}
-.pc.shoes{left:35%;width:30%;top:80.5%;height:18.5%;z-index:2}
-.pc.outer{z-index:1}
-/* with a jacket: body moves left, jacket hangs whole on the right */
-.fit:not(.noouter) .pc.top{left:10%;width:42%;top:4%;height:32%}
-.fit:not(.noouter) .pc.layer{left:4%;width:54%;top:6.5%;height:31%}
-.fit:not(.noouter).nolayer .pc.top{left:4%;width:54%;top:5%;height:32%}
-.fit:not(.noouter) .pc.bottom{left:12%;width:38%;top:32%;height:50%}
-.fit:not(.noouter) .pc.shoes{left:17%;width:28%;top:80.5%;height:18%}
-.fit:not(.noouter) .pc.outer{left:50%;width:48%;top:9%;height:40%}
-.fit:not(.nolayer) .pc.top img{clip-path:inset(0 30% 74% 30% round 0 0 40% 40%)}/* shirt under a knit: only the collar shows */
-.pc.shoes img{object-position:50% 50%}
+/* the look: one clean picture, every piece in its own space, nothing overlaps */
+.fit{display:flex;flex-direction:column;align-items:center;gap:3%;aspect-ratio:5/8;max-height:76vh;margin:0 auto;padding:5% 4% 4%;box-sizing:border-box;border-radius:14px;background:radial-gradient(120% 80% at 50% 30%,light-dark(#faf9f6,#f1efea),light-dark(#e9e6e0,#dcd8d0));overflow:hidden}
+.fit .up{display:flex;justify-content:center;align-items:flex-start;gap:4%;width:100%;height:33%}
+.fit .lo{height:42%;width:100%;display:flex;justify-content:center}
+.fit .ft{height:16%;width:100%;display:flex;justify-content:center}
+.pc{position:relative;padding:0;background:none;border-radius:0;display:block;height:100%;flex:1 1 0;max-width:62%;transition:transform .15s}
+.fit .lo .pc{max-width:50%}.fit .ft .pc{max-width:44%}
+.pc:active{transform:scale(.97)}
+.pc img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 8px #0003)}
+.pc .nm,.pc .sw{display:none}
 .pc.shoes img.rot{inset:auto;left:50%;top:50%;width:var(--sh);height:var(--sw2);transform:translate(-50%,-50%) rotate(90deg)}
 .fitnames{font-size:12px;color:var(--mute);margin:6px 2px 0;line-height:1.5}
 .why{margin-top:6px;font-size:12px;color:var(--mute)}
@@ -573,7 +558,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 look-4';
+const APPV='2026-12-25 look-5';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -917,8 +902,8 @@ function vToday(){
   <div class="stage">
     <div>
       ${o?`<div class="board"><div class="lab"><span class="tag ${KIND[o.kind][1]}">${KIND[o.kind][0]}</span>${worn||p.locked?'':'<span class="small muted">Tap an item to swap it</span>'}</div>
-      <div class="fit ${o.ids.layer?'':'nolayer'} ${o.ids.outer?'':'noouter'}">${['top','layer','outer','bottom','shoes'].map(r=>o.ids[r]?pieceHtml(r,o.ids[r],!worn&&!p.locked):'').join('')}</div>
-      <p class="fitnames">${['outer','layer','top','bottom','shoes'].map(r=>o.ids[r]&&byId(o.ids[r])).filter(Boolean).map(i=>esc(i.name)).join(' · ')}</p>
+      <div class="fit"><div class="up">${['top','layer','outer'].map(r=>o.ids[r]?pieceHtml(r,o.ids[r],!worn&&!p.locked):'').join('')}</div><div class="lo">${o.ids.bottom?pieceHtml('bottom',o.ids.bottom,!worn&&!p.locked):''}</div><div class="ft">${o.ids.shoes?pieceHtml('shoes',o.ids.shoes,!worn&&!p.locked):''}</div></div>
+      <p class="fitnames">${['top','layer','outer','bottom','shoes'].map(r=>o.ids[r]&&byId(o.ids[r])).filter(Boolean).map(i=>esc(i.name)).join(' · ')}</p>
       <p class="why">${esc(reason(o,w))}</p></div>
       ${worn?`<div class="done" style="margin-top:12px"><span>Logged as worn ${dayView==='today'?'today':NX}. Wear counts are updated.</span><button class="btn sm" id="unwear">Undo</button></div>`
         :dayView==='tomorrow'&&p.locked?`<div class="done" style="margin-top:12px"><span>Planned for ${NX}. Tap "Wearing this" in the morning to log it.</span><button class="btn sm" id="unlock">Change</button></div>`
