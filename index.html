@@ -562,7 +562,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 flatlay-1';
+const APPV='2026-12-25 flatlay-2';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -1008,7 +1008,7 @@ function openItem(it){
   sb.querySelectorAll('.opts').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=g.dataset.k;draft[k]=k==='type'?b.dataset.v:+b.dataset.v;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(k==='type')$('#wpw').classList.toggle('hide',draft.type!=='outer')});
   $('#i-col').oninput=e=>{draft.color=e.target.value;if(draft.colors&&draft.colors[0])draft.colors[0].h=draft.color;$('#i-cn').textContent=colourName(draft.color);$('#i-sw').innerHTML=swatches(draft)};
   const gm=$('#gm-copy');gm&&(gm.onclick=async()=>{const kind={top:'shirt or top',bottom:'trousers',layer:'sweater or layer',outer:'jacket',shoes:'pair of shoes'}[draft.type]||'garment';
-    const t=`Turn this photo into a professional e-commerce product photo of the same ${kind}. Show it perfectly steamed, with no wrinkles, laid flat and straight, seen from directly above, centred on a plain light grey background with soft even light and a gentle shadow. Keep the exact same colours, pattern, fabric texture, buttons, logos, stitching and proportions. Do not add, remove or change any detail, and do not add a person, hanger, tags or text.`;
+    const t=`Turn this phone photo into a professional e-commerce product photo of the same ${kind}. Remove the whole original background, including anything visible through gaps such as between the sleeves and the body. Show the item from directly above, straight, symmetrical and centred, perfectly steamed and laid flat with no wrinkles${draft.type==='shoes'?', with both shoes side by side':''}. Use a plain white background with soft, even studio light and a gentle shadow. Correct any colour cast from the room lighting, but keep the item's true colour. Keep the exact fabric texture, pattern, shape, buttons, pockets, stitching, labels and logos. Do not add or remove any details, and add no text, hanger or person. Show the whole item in the frame.`;
     try{await navigator.clipboard.writeText(t);toast('Prompt copied. Open Gemini, attach the photo and paste.')}catch{sheet(`<div class="hd"><h2>Prompt</h2><button class="x" data-close aria-label="Close">×</button></div><p class="small" style="user-select:all">${esc(t)}</p>`)}});
   $('#keepbg').onchange=e=>{draft.keepBg=e.target.checked;if(draft.orig)processPhoto();else if(draft.img&&draft.keepBg)toast('This item was saved before originals were kept. Use Replace photo to change it.')};
   const rd=$('#redo');rd&&(rd.onclick=()=>processPhoto());
