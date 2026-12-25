@@ -343,6 +343,9 @@ dialog{border-radius:22px}
 .zoom{position:fixed;inset:0;z-index:100;background:#000e;display:flex;align-items:center;justify-content:center;touch-action:none;overflow:hidden}
 .zoom img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center;transition:transform .05s;background:radial-gradient(circle,#f6f4ef,#dcd8d0);border-radius:12px;user-select:none;-webkit-user-drag:none}
 .zoom .x{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;background:#fff3;color:#fff}
+.card{-webkit-touch-callout:none;user-select:none}
+.card.lift{position:fixed;z-index:60;transform:scale(1.06);box-shadow:0 14px 34px #0006;pointer-events:none;transition:transform .12s}
+.card.ph{background:transparent;border:1.5px dashed var(--line)}
 </style>
 </head>
 <body>
@@ -771,7 +774,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 edit-sheet';
+const APPV='2026-12-25 reorder';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -1233,15 +1236,16 @@ function openWx(k,w){const m=ST.manual[k]||{t:w?w.t:15,rain:w?w.rain>=50:false};
 function vCloset(){
   $('#hdr-act').innerHTML='<div class="row" style="gap:6px"><button class="btn" id="addm">Add several</button><button class="btn pri" id="add">Add item</button></div>';$('#add').onclick=()=>openItem();$('#addm').onclick=()=>$('#multi').click();
   const f=[['all','All'],...Object.entries(TYPES).map(([k,v])=>[k,v.label]),['dirty','In laundry']];
-  const list=items.filter(i=>filter==='all'||(filter==='dirty'?i.dirty:i.type===filter)).sort((a,b)=>Object.keys(TYPES).indexOf(a.type)-Object.keys(TYPES).indexOf(b.type)||a.name.localeCompare(b.name));
+  const list=items.filter(i=>filter==='all'||(filter==='dirty'?i.dirty:i.type===filter)).sort(byOrder);
   $('#view').innerHTML=`<h1 style="margin-bottom:8px">${items.length} item${items.length===1?'':'s'}</h1>
   ${(()=>{const g=greyed(),fx=g.filter(i=>i.orig).length,nx=g.length-fx;return g.length?`<div class="note" id="grey-note" style="margin-bottom:8px;display:grid;gap:6px"><span><strong>${g.length} photo${g.length>1?'s':''} may look greyer than the real thing</strong> (a bug in the photo enhance, now fixed).${fx?` ${fx} can be fixed from the original photo.`:''}${nx?` ${nx} saved without an original ${nx>1?'are':'is'} marked "New photo?": use Replace photo on ${nx>1?'them':'it'}.`:''}</span>${fx?`<div class="row"><button class="btn sm dark" id="grey-fix">Fix ${fx} photo${fx>1?'s':''}</button><span class="small muted" id="grey-msg"></span></div>`:''}</div>`:''})()}
   <div class="chips" role="group" aria-label="Filter">${f.map(([k,l])=>`<button data-f="${k}" aria-pressed="${filter===k}">${l} <span class="muted">${k==='all'?items.length:k==='dirty'?items.filter(i=>i.dirty).length:items.filter(i=>i.type===k).length}</span></button>`).join('')}</div>
-  ${list.length?`<div class="grid">${list.map(i=>{const lim=S.limits[i.type];return `<button class="card ${i.dirty?'dirty':''}" data-id="${esc(i.id)}">${i.dirty?'<span class="flag">Dirty</span>':i.enh===true&&!i.orig&&!i.sample?'<span class="flag">New photo?</span>':''}<div class="im"><img src="${esc(i.img)}" alt="" loading="lazy"></div><span class="nm">${esc(i.name)}</span><span class="meta"><span class="dot" style="background:${esc(i.color)}"></span>${FORM[i.formality]} · ${WARM[i.warmth].toLowerCase()}</span>${lim>0?`<span class="meta">Worn ${i.wears||0} of ${lim}</span><span class="bar"><i style="width:${Math.min(100,(i.wears||0)/lim*100)}%"></i></span>`:''}</button>`}).join('')}</div>`
+  ${list.length?`<div class="grid">${list.map(i=>{const lim=S.limits[i.type];return `<button class="card ${i.dirty?'dirty':''}" data-id="${esc(i.id)}" data-type="${i.type}">${i.dirty?'<span class="flag">Dirty</span>':i.enh===true&&!i.orig&&!i.sample?'<span class="flag">New photo?</span>':''}<div class="im"><img src="${esc(i.img)}" alt="" loading="lazy"></div><span class="nm">${esc(i.name)}</span><span class="meta"><span class="dot" style="background:${esc(i.color)}"></span>${FORM[i.formality]} · ${WARM[i.warmth].toLowerCase()}</span>${lim>0?`<span class="meta">Worn ${i.wears||0} of ${lim}</span><span class="bar"><i style="width:${Math.min(100,(i.wears||0)/lim*100)}%"></i></span>`:''}</button>`}).join('')}</div>`
     :`<div class="empty"><h2>${items.length?'Nothing here.':'Start your closet.'}</h2><p class="muted">Take one photo per item on a plain background, laid flat or on a hanger.</p><button class="btn pri" id="add2">Add item</button>${items.length?'':'<button class="btn" id="smp">Try with a sample closet</button>'}</div>`}`;
   const gf=$('#grey-fix');gf&&(gf.onclick=async()=>{gf.disabled=true;const m=$('#grey-msg');const r=await fixGreyed(t=>m.textContent=t);toast(r.fail?`Fixed ${r.n-r.fail}, ${r.fail} could not be redone (try again with internet).`:`Fixed ${r.n} photo${r.n>1?'s':''}`);clearPlans();saveST();render()});
   document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;render()});
-  document.querySelectorAll('.card').forEach(b=>b.onclick=()=>openItem(byId(b.dataset.id)));
+  document.querySelectorAll('.card').forEach(b=>b.onclick=()=>{if(dragJust)return;openItem(byId(b.dataset.id))});
+  const gr=document.querySelector('#view .grid');gr&&holdToReorder(gr);
   const a2=$('#add2');a2&&(a2.onclick=()=>openItem());const sm=$('#smp');sm&&(sm.onclick=async()=>{await addSamples();render()})}
 
 let draft=null;
@@ -1518,6 +1522,26 @@ function zoomImg(src){/* full screen viewer: pinch or double-tap to zoom, drag t
     if(!moved){const now=Date.now();if(now-lastTap<300){if(sc>1){sc=1;tx=0;ty=0}else{sc=2.5;const r=im.getBoundingClientRect();tx=(r.left+r.width/2-e.clientX)*1.5;ty=(r.top+r.height/2-e.clientY)*1.5}ap();lastTap=0}else{lastTap=now;if(e.target===z)setTimeout(()=>{if(lastTap===now&&sc===1)close()},320)}}start=null}};
   z.addEventListener('pointerup',up);z.addEventListener('pointercancel',up);
   z.addEventListener('wheel',e=>{e.preventDefault();sc*=e.deltaY<0?1.15:1/1.15;clamp();ap()},{passive:false})}
+/* closet order: by type, then your own order (hold and drag), then name */
+const byOrder=(a,b)=>Object.keys(TYPES).indexOf(a.type)-Object.keys(TYPES).indexOf(b.type)||((a.ord??1e9)-(b.ord??1e9))||a.name.localeCompare(b.name);
+let dragJust=false;
+function holdToReorder(grid){let timer=null,drag=null,sx=0,sy=0;
+  const cardAt=(x,y)=>document.elementsFromPoint(x,y).map(e=>e.closest&&e.closest('.card')).find(c=>c&&c!==drag.el&&grid.contains(c));
+  grid.addEventListener('contextmenu',e=>{if(e.target.closest('.card'))e.preventDefault()});
+  grid.addEventListener('touchstart',e=>{const c=e.target.closest('.card');if(!c||e.touches.length>1)return;const t=e.touches[0];sx=t.clientX;sy=t.clientY;
+    timer=setTimeout(()=>{timer=null;const r=c.getBoundingClientRect();drag={el:c,dx:sx-r.left,dy:sy-r.top,ph:document.createElement('div')};
+      drag.ph.className='card ph';drag.ph.dataset.type=c.dataset.type;drag.ph.style.height=r.height+'px';c.after(drag.ph);c.classList.add('lift');c.style.width=r.width+'px';c.style.left=r.left+'px';c.style.top=r.top+'px';
+      try{navigator.vibrate&&navigator.vibrate(15)}catch{}},420)},{passive:true});
+  grid.addEventListener('touchmove',e=>{const t=e.touches[0];if(timer&&Math.hypot(t.clientX-sx,t.clientY-sy)>8){clearTimeout(timer);timer=null}if(!drag)return;e.preventDefault();
+    drag.el.style.left=(t.clientX-drag.dx)+'px';drag.el.style.top=(t.clientY-drag.dy)+'px';
+    const over=cardAt(t.clientX,t.clientY);if(over&&over!==drag.ph&&over.dataset.type===drag.el.dataset.type){const sibs=[...grid.children];if(sibs.indexOf(drag.ph)<sibs.indexOf(over))over.after(drag.ph);else over.before(drag.ph)}
+    if(t.clientY<70)scrollBy(0,-8);else if(t.clientY>innerHeight-90)scrollBy(0,8)},{passive:false});
+  const end=async()=>{if(timer){clearTimeout(timer);timer=null}if(!drag)return;const d=drag;drag=null;d.ph.replaceWith(d.el);d.el.classList.remove('lift');d.el.style.cssText='';
+    dragJust=true;setTimeout(()=>dragJust=false,350);
+    const type=d.el.dataset.type,vis=[...grid.querySelectorAll('.card')].filter(c=>c.dataset.type===type).map(c=>c.dataset.id);
+    const full=items.filter(i=>i.type===type).sort(byOrder).map(i=>i.id),slots=full.map((id,k)=>vis.includes(id)?k:-1).filter(k=>k>=0);
+    slots.forEach((k,j)=>full[k]=vis[j]);for(let k=0;k<full.length;k++){const it=byId(full[k]);if(it&&it.ord!==k){it.ord=k;await putItem(it)}}};
+  grid.addEventListener('touchend',end);grid.addEventListener('touchcancel',end)}
 function sheet(html){$('#sheet-body').innerHTML=html;if(!dlg.open){try{dlg.showModal()}catch{dlg.setAttribute('open','')}}$('#sheet-body').querySelectorAll('[data-close]').forEach(b=>b.onclick=closeSheet)}
 function closeSheet(){try{dlg.close()}catch{dlg.removeAttribute('open')}draft=null}
 dlg.addEventListener('click',e=>{if(e.target===dlg)closeSheet()});
