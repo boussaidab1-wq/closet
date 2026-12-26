@@ -1,0 +1,16 @@
+{
+ "date": "2026-12-26",
+ "name": "Abdelhadi",
+ "leave_hour": 8,
+ "home_hour": 18,
+ "lat": 34.0,
+ "lon": -6.74,
+ "voice": "af_heart",
+ "lines": [
+  "Here's the weather today. It's clear, with a high of 18 and a low of 5 degrees.",
+  "At 8 AM it will be about 5 degrees, but it will feel more like 3, so a cold start.",
+  "By 6 PM it should be around 14, which is chilly.",
+  "It should stay dry."
+ ],
+ "made": "2026-12-26T11:10+00:00"
+}
