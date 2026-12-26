@@ -806,7 +806,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-26 pray-2';
+const APPV='2026-12-26 voice-name';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -822,7 +822,9 @@ function recorded(k){if(recCache[k]&&Date.now()-recCache[k].at<10*60e3)return re
   const p=(async()=>{try{if(ST.manual[k]||!S.place)return null;const m=await fetch(VOICE_BASE+k+'.json?t='+Math.floor(Date.now()/6e4)).then(r=>r.ok?r.json():null);
     if(!m||m.leave_hour!==S.morningHour||m.home_hour!==S.leaveHour||Math.abs(m.lat-S.place.lat)>.15||Math.abs(m.lon-S.place.lon)>.15||Date.now()-Date.parse(m.made)>14*3600e3)return null;
     const h=new Date().getHours(),g=k===dkey()?(h<12?'morning':h<18?'afternoon':'evening'):'tomorrow',v=encodeURIComponent(m.made);
-    return [VOICE_BASE+'greet-'+g+'.mp3?v='+v,VOICE_BASE+k+'.mp3?v='+v]}catch{return null}})();
+    /* the recorded greeting says a name: use it only when it is the name in Settings, otherwise the plain greeting */
+    const same=m.name&&(S.name||'').trim().toLowerCase()===String(m.name).trim().toLowerCase();
+    return [VOICE_BASE+'greet-'+g+(same?'':'-plain')+'.mp3?v='+v,VOICE_BASE+k+'.mp3?v='+v]}catch{return null}})();
   recCache[k]={p,at:Date.now()};return p}
 async function speak(lines,btnId,k){const me=++playId;const label=t=>{const b=document.getElementById(btnId);if(b)b.textContent=t};
   const live=()=>speaking&&me===playId;
@@ -833,7 +835,7 @@ async function speak(lines,btnId,k){const me=++playId;const label=t=>{const b=do
   /* unlock audio during the tap, so playback is still allowed after the voice is ready */
   if(!AU){AU=new Audio()}AU.src=SILENT;AU.play().catch(()=>{});
   if(k){label('…');const rec=await withTimeout(recorded(k),5000).catch(()=>null);if(!live())return;
-    if(rec){let ok=true;for(const url of rec){label('Stop');ok=await new Promise(res=>{AU.onended=()=>res(true);AU.onerror=()=>res(false);ttsStop=()=>res(true);AU.src=url;AU.play().catch(()=>res(false))});if(!live())return;if(!ok)break}
+    if(rec){let ok=true;for(const [j,url] of rec.entries()){label('Stop');ok=await new Promise(res=>{AU.onended=()=>res(true);AU.onerror=()=>res(false);ttsStop=()=>res(true);AU.src=url;AU.play().catch(()=>res(false))});if(!live())return;if(!ok&&j===0){ok=true;continue}/* no greeting clip: go on with the weather */if(!ok)break}
       if(ok){done();return}}}
   const fallback=(msg,from)=>{if(!live())return;toast(msg);sysSpeak(lines.slice(from),done)};
   let i=0;

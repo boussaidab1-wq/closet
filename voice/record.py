@@ -62,11 +62,14 @@ dates = [all_d[0], nxt]
 for i, d in enumerate(dates):
     lines = body(days[d], i == 0, word)
     record(lines, os.path.join(OUT, d + ".mp3"))
-    meta = dict(date=d, leave_hour=AM, home_hour=PM, lat=cfg["lat"], lon=cfg["lon"], voice=VOICE, lines=lines,
+    meta = dict(date=d, name=NAME, leave_hour=AM, home_hour=PM, lat=cfg["lat"], lon=cfg["lon"], voice=VOICE, lines=lines,
                 made=datetime.now(timezone.utc).isoformat(timespec="minutes"))
     json.dump(meta, open(os.path.join(OUT, d + ".json"), "w"), indent=1)
 n = f", {NAME}" if NAME else ""
 greet = {"morning": f"Good morning{n}.", "afternoon": f"Good afternoon{n}.", "evening": f"Good evening{n}.", "tomorrow": (f"{NAME}, here" if NAME else "Here") + f" is {word}."}
 for k, t in greet.items(): record([t], os.path.join(OUT, f"greet-{k}.mp3"))
+# the same greetings with no name, played when the name in the app is someone else's
+plain = {"morning": "Good morning.", "afternoon": "Good afternoon.", "evening": "Good evening.", "tomorrow": f"Here is {word}."}
+for k, t in plain.items(): record([t], os.path.join(OUT, f"greet-{k}-plain.mp3"))
 json.dump(dict(dates=dates, name=NAME, voice=VOICE), open(os.path.join(OUT, "index.json"), "w"))
 print("recorded", dates)
