@@ -13,7 +13,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Instrument+Serif&family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Instrument+Serif&family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
 <style>
 :root{--well:light-dark(#f3f1ed,#e8e5df);--wellInk:#3a3833;color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2f0ec);--mute:light-dark(#62605b,#a9a59e);--panel:light-dark(#efece7,#1f1e1c);--panel2:light-dark(#e2ded7,#2a2926);--line:light-dark(#d9d5ce,#34322f);--acc:#ff5a36;--accInk:#ffffff;--ok:light-dark(#1d7a4a,#5fd39a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -296,7 +296,7 @@ dialog{border-radius:22px}
 .wx .t .chip{font-family:Inter,system-ui,sans-serif;font-size:10.5px;letter-spacing:0;line-height:1.5;margin:0;align-self:center}
 .wx.scene{min-height:0;padding:9px 12px 7px}
 .wx .d{margin-top:3px}
-.wxl{display:flex;align-items:center;gap:6px;margin-top:5px}.wxl .pl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
+.wxl{display:flex;align-items:center;gap:6px;margin-top:5px}.wxl .pl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 .wxl .btn.sm{min-height:26px;padding:0 9px;font-size:11.5px;flex:none}
 .wx.scene .btn.ghost[aria-pressed=true]{background:#fff;color:#1d4f86}
 .hourly{padding:2px 0 4px}.hourly svg text{font-size:12px}.hr .hi{width:20px;height:20px}.hr b{font-size:10.5px}.hr b.lv{padding:0 4px}.hr small{display:none}
@@ -309,7 +309,7 @@ dialog{border-radius:22px}
 .brief{padding:6px 6px 6px 12px;cursor:pointer;margin:0 0 8px}.brief h3{display:none}
 .brief p{margin:0;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .brief.open p{-webkit-line-clamp:unset}
-.brief p::before{content:'Briefing · ';font-weight:600;color:var(--ink)}
+.brief p{font-weight:600;color:var(--ink)}
 .fit{width:100%}
 .fit .up{justify-content:center}
 .fit .up .pc{max-width:none}
@@ -363,6 +363,19 @@ dialog{border-radius:22px}
 .fri .dt{font-family:Amiri,serif;font-size:15.5px;line-height:1.6;margin-top:6px}.fri .dm{font-size:10.5px;color:#e3cf98}
 .duas{display:grid;gap:10px}.duas>div{background:linear-gradient(135deg,#235843,#123628);color:#f6f0e2;border-radius:14px;padding:10px 12px}
 .duas .dt{font-family:Amiri,serif;font-size:18px;line-height:1.7}.duas .dm{font-size:11px;color:#e3cf98;margin-top:2px}
+
+/* type: one modern sans for everything, Naskh for Arabic */
+body,button,input,select,textarea,h1,h2,h3,.brand,.big,.wx .t,.wx .t .chip,.dhikr .cnt,.rd small{font-family:'Plus Jakarta Sans',Inter,system-ui,sans-serif}
+body{letter-spacing:0}
+h1{font-weight:700;font-size:26px;letter-spacing:-.025em}
+h2{font-weight:700;letter-spacing:-.02em}h3{font-weight:600;letter-spacing:-.01em}
+.brand{font-weight:800;font-size:22px;letter-spacing:-.03em}
+.wx .t{font-weight:300;font-size:50px;letter-spacing:-.04em}.wx .t .lo{font-weight:300}
+.big{font-weight:300;font-size:52px;letter-spacing:-.04em}
+.btn{font-weight:600;letter-spacing:-.005em}
+.pray,.hours,.cal,.cnt{font-variant-numeric:tabular-nums}
+.dhikr,.pray .hj,.rd,.fri .dt,.duas .dt,.dhdone{font-family:'Noto Naskh Arabic',Amiri,'Geeza Pro',serif}
+.dhikr .dt{font-weight:500;font-size:15px;line-height:1.75}
 </style>
 </head>
 <body>
@@ -590,7 +603,7 @@ function hourlyHtml(k){const d=WX&&WX.days&&WX.days[k];if(!d)return '';const now
     cur.uv!=null?['UV',Math.round(isT?cur.uv:(d.uv??cur.uv))]:null,['Chance of rain',rain+'%'],d.rise?['Sunrise',tm(d.rise)]:null,d.set?['Sunset',tm(d.set)]:null].filter(Boolean);
   return `<section class="hourly" aria-label="Hourly forecast"><div class="hs"><div style="width:${W}px"><svg width="${W}" height="52" viewBox="0 0 ${W} 52" aria-hidden="true"><path d="${path}" fill="none" stroke="#d7f53b" stroke-width="3" stroke-linecap="round"/>${pts.map((p,i)=>`<text x="${p[0]}" y="${p[1]-9}" text-anchor="middle">${T[i]}°</text>`).join('')}${isT&&hs.indexOf(nh)>=0?`<circle cx="${pts[hs.indexOf(nh)][0]}" cy="${pts[hs.indexOf(nh)][1]}" r="4" fill="#fff"/>`:''}</svg>
     <div class="hr">${hs.map((h,i)=>`<div style="width:${cw}px">${ic(h)}<small>${d.hours[h].ws!=null?Math.round(d.hours[h].ws)+' km/h':''}</small><b ${h===S.morningHour?'class="lv"':''}>${isT&&h===nh?'Now':cw<44?pad(h):pad(h)+':00'}</b></div>`).join('')}</div></div></div>
-    <details class="wdx"><summary>Feels ${Math.round(cur.feel)}° · Rain ${rain}%${cur.ws!=null?' · Wind '+Math.round(cur.ws)+' km/h':''}${d.set?' · Sunset '+tm(d.set):''}<span>Details</span></summary><dl class="wd">${det.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(String(b))}</dd></div>`).join('')}</dl></details></section>`}
+    <details class="wdx"><summary>Feels ${Math.round(cur.feel)}° · Rain ${rain}%${cur.ws!=null?' · Wind '+Math.round(cur.ws)+' km/h':''}<span>Details</span></summary><dl class="wd">${det.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(String(b))}</dd></div>`).join('')}</dl></details></section>`}
 
 /* ---------- on-device AI (CLIP image embeddings) ---------- */
 const AI_MODEL='Xenova/clip-vit-base-patch32';
@@ -793,7 +806,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-25 share-1';
+const APPV='2026-12-26 type-1';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -941,14 +954,14 @@ function armAutoBackup(){if(autoArmed||!S.gOn||!S.gClient||!backupDue())return;a
 /* ---------- warnings and backup ---------- */
 function lowClean(){if(!items.length)return [];const w=[];
   const c=t=>items.filter(i=>i.type===t&&!i.dirty).length,has=t=>items.some(i=>i.type===t);
-  if(has('top')&&c('top')<=1)w.push(c('top')?'Only 1 clean top left':'No clean tops left');
-  if(has('bottom')&&c('bottom')<=1&&items.filter(i=>i.type==='bottom').length>1)w.push(c('bottom')?'Only 1 clean bottom left':'No clean bottoms left');
+  if(has('top')&&c('top')<=1)w.push(c('top')?'1 clean top left':'No clean tops');
+  if(has('bottom')&&c('bottom')<=1&&items.filter(i=>i.type==='bottom').length>1)w.push(c('bottom')?'1 clean bottom left':'No clean bottoms');
   return w}
 const backupFile=()=>new File([JSON.stringify({app:'closet',v:1,settings:S,state:ST,items})],'closet-backup-'+dkey()+'.json',{type:'application/json'});
 async function shareBackup(){const f=backupFile();
   try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Closet backup'});S.lastBackup=Date.now();saveS();toast('Backup shared');render();return}}catch(e){if(e&&e.name==='AbortError')return}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();S.lastBackup=Date.now();saveS();toast('Backup saved to Downloads');render()}catch{toast('Backup could not be saved here')}}
-const backupDue=()=>items.filter(i=>!i.sample).length>=3&&(!S.lastBackup||Date.now()-S.lastBackup>7*864e5);
+const backupDue=()=>items.filter(i=>!i.sample).length>=3&&(!S.lastBackup||Date.now()-S.lastBackup>14*864e5);
 const backupNag=()=>backupDue()&&!(S.gOn&&S.gClient&&!S.gErr);
 function pruneWorn(){let ch=false;for(const d of Object.keys(ST.wet||{}))if(daysBetween(d,dkey())>1){delete ST.wet[d];ch=true}for(const [d,w] of Object.entries(ST.worn))if(daysBetween(d,dkey())>2&&(w.prev||w.taste)){delete w.prev;delete w.taste;delete w.tasteN;ch=true}if(ch)saveST()}
 
@@ -1096,7 +1109,7 @@ function nav(){const v=(location.hash||'#today').slice(1);route=['today','closet
   document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===route)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   render()}
 function badge(){const n=items.filter(i=>i.dirty).length;const b=$('#dirty-n');b.textContent=n;b.classList.toggle('hide',!n)}
-function render(){badge();$('#today-date').textContent=((S.name||'').trim()?'Hi '+S.name.trim()+' · ':'')+new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});$('#hdr-act').innerHTML='';
+function render(){badge();$('#today-date').textContent=new Date().toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});$('#hdr-act').innerHTML='';
   ({today:vToday,closet:vCloset,laundry:vLaundry,history:vHistory,setup:vSetup})[route]();window.scrollTo&&route!=='today'&&0}
 
 /* ----- Today ----- */
@@ -1183,7 +1196,7 @@ function vToday(){
   const o=p&&p.outfits[p.sel]||p&&p.outfits[0];
   const showAsk=dayView==='tomorrow';
   const morn=w?(w.src==='live'?w.aM:w.t):null,cold=w&&morn<=10;
-  const wxHtml=w?`<div class="t">${skyIcon(sky(w.code))}${w.src==='live'?w.max+'°<span class="lo">/'+w.min+'°</span>':w.t+'°'}${cold?`<span class="chip">❄ Cold morning, ${morn}°</span>`:''}</div><div class="d"><strong>${esc(w.txt)}</strong>${w.src==='live'?` · ${w.aM}° at ${fmtH(S.morningHour)} (feels ${w.tM}°), ${w.aE}° at ${fmtH(S.leaveHour)} (feels ${w.tE}°)${w.rain?` · rain ${w.rain}%`:''}${w.wind>=30?` · windy ${w.wind} km/h`:''}`:' · entered by hand'}${(w.rain>=60||(ST.wet||{})[k])?'<div class="rd" lang="ar" dir="rtl">اللَّهُمَّ صَيِّبًا نَافِعًا <small>· رواه البخاري (1032)</small></div>':''}<div class="wxl"><span class="pl">${w.src==='live'?esc(S.place.name):''}</span><button class="btn sm ghost" id="wx-edit" aria-label="${w.src==='live'?'Override the weather':'Change the weather'}">✎ ${w.src==='live'?'Edit':'Change'}</button>${w.src==='live'?`<button class="btn sm ghost" id="wx-wet" aria-label="It\'s raining" aria-pressed="${!!(ST.wet||{})[k]}">${(ST.wet||{})[k]?'☔ Raining ✕':'☔ Raining?'}</button>`:''}</div></div>`
+  const wxHtml=w?`<div class="t">${skyIcon(sky(w.code))}${w.src==='live'?w.max+'°<span class="lo">/'+w.min+'°</span>':w.t+'°'}${cold?`<span class="chip">❄ Cold morning, ${morn}°</span>`:''}</div><div class="d"><div class="wxl"><span class="pl"><strong>${esc(w.txt)}</strong>${w.src==='live'?`${w.wind>=30?` · windy ${w.wind} km/h`:''}`:' · entered by hand'}</span><button class="btn sm ghost" id="wx-edit" aria-label="${w.src==='live'?'Override the weather':'Change the weather'}">✎ ${w.src==='live'?'Edit':'Change'}</button>${w.src==='live'?`<button class="btn sm ghost" id="wx-wet" aria-label="It\'s raining" aria-pressed="${!!(ST.wet||{})[k]}">${(ST.wet||{})[k]?'☔ Raining ✕':'☔ Raining?'}</button>`:''}</div>${(w.rain>=60||(ST.wet||{})[k])?'<div class="rd" lang="ar" dir="rtl">اللَّهُمَّ صَيِّبًا نَافِعًا <small>· رواه البخاري (1032)</small></div>':''}</div>`
     :`<div class="d" style="grid-column:1/-1">${S.place?(wxLoading?'Loading weather…':esc(wxErr||'No forecast for this day yet.')):'Set your workplace in Settings to get the forecast.'} <button class="btn sm ghost" id="wx-edit">Enter weather</button>${S.place?'':' <a class="btn sm" href="#setup">Set workplace</a>'}</div>`;
   const dh=dhikrToday();
   el.innerHTML=`
@@ -1193,18 +1206,17 @@ function vToday(){
   <section class="wx ${w?'scene sky-'+sky(w.code)+(cold?' cold':''):''}">${w?wxScene(sky(w.code),cold):''}${wxHtml}</section>
   ${w&&w.src==='live'?hourlyHtml(k):''}
   ${fridayHtml(k)}
-  ${lowClean().length?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><strong>Laundry soon:</strong> ${esc(lowClean().join(', '))}.</span><a class="btn sm" href="#laundry">Laundry</a></div>`:''}
+  ${lowClean().length?`<div class="note" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>${esc(lowClean().join(', '))}</span><a class="btn sm" href="#laundry">Laundry</a></div>`:''}
   ${(()=>{const h=new Date().getHours(),y=dkey(prevWork(new Date())),rt=ST.rate||{};if(dayView==='today'&&ST.worn[today]&&(h>=16||rt[today]))return rateCard(today,"Today's");if(dayView==='today'&&h<16&&ST.worn[y]&&!rt[y]&&daysBetween(y,today)<=3)return rateCard(y,daysBetween(y,today)===1?"Yesterday's":fromKey(y).toLocaleDateString('en-GB',{weekday:'long'})+"'s");return ''})()}
-  ${w?`<section class="brief" id="brief"><div><h3>${dayView==='today'?'Your morning briefing':NXC+'\'s briefing'}</h3><p>${esc(briefing(k,p).slice(1).filter(x=>x!=='Have a good day.').join(' '))}</p></div><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
+  ${w?`<section class="brief" id="brief"><p>${dayView==='today'?'Morning briefing':NXC+'\'s briefing'}</p><button class="btn dark" id="listen" aria-label="Listen to the briefing">Listen</button></section>`:''}
   <div class="stage">
     <div>
-      ${o?`<div class="board"><div class="lab"><span class="tag ${KIND[o.kind][1]}">${KIND[o.kind][0]}</span>${worn||p.locked?'':'<span class="small muted">Tap an item to swap it</span>'}</div>
+      ${o?`<div class="board"><div class="lab"><span class="tag ${KIND[o.kind][1]}">${KIND[o.kind][0]}</span></div>
       <div class="fit"><div class="up">${['top','layer','outer'].map(r=>o.ids[r]?pieceHtml(r,o.ids[r],!worn&&!p.locked):'').join('')}</div><div class="lr"><div class="lo">${o.ids.bottom?pieceHtml('bottom',o.ids.bottom,!worn&&!p.locked):''}</div><div class="ft">${o.ids.shoes?pieceHtml('shoes',o.ids.shoes,!worn&&!p.locked):''}</div></div></div>
-      <p class="fitnames">${['top','layer','outer','bottom','shoes'].map(r=>o.ids[r]&&byId(o.ids[r])).filter(Boolean).map(i=>esc(i.name)).join(' · ')}</p>
       <p class="why">${esc(reason(o,w))}</p></div>
-      ${worn?`<div class="done" style="margin-top:12px"><span>Logged as worn ${dayView==='today'?'today':NX}. Wear counts are updated.</span><button class="btn sm" id="unwear">Undo</button></div>`
-        :dayView==='tomorrow'&&p.locked?`<div class="done" style="margin-top:12px"><span>Planned for ${NX}. Tap "Wearing this" in the morning to log it.</span><button class="btn sm" id="unlock">Change</button></div>`
-        :`<div class="acts"><button class="btn pri" id="wear">${dayView==='today'?'Wearing this':'Plan this for '+NX}</button><button class="btn" id="shuffle">Other options</button></div>${dayView==='today'?'<button class="btn ghost" id="own" style="width:100%;margin-top:10px">I wore something else</button>':''}`}`
+      ${worn?`<div class="done" style="margin-top:12px"><span>Logged ✓</span><button class="btn sm" id="unwear">Undo</button></div>`
+        :dayView==='tomorrow'&&p.locked?`<div class="done" style="margin-top:12px"><span>Planned for ${NX}</span><button class="btn sm" id="unlock">Change</button></div>`
+        :`<div class="acts"><button class="btn pri" id="wear">${dayView==='today'?'Wearing this':'Plan this for '+NX}</button><button class="btn" id="shuffle">Other options</button></div>${dayView==='today'?'<button class="btn ghost sm" id="own" style="display:block;margin:8px auto 0;border:0;opacity:.75">I wore something else</button>':''}`}`
       :`<div class="empty"><h2>Not enough clean clothes.</h2><p class="muted">Every top or bottom is in the laundry. Mark some clean on the Laundry tab.</p><a class="btn pri" href="#laundry">Go to laundry</a></div>`}
     </div>
     <div class="alts">
@@ -1214,8 +1226,7 @@ function vToday(){
     </div>
   </div>
   <div class="rems">
-  ${backupNag()?`<div class="note slim" style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Back up your closet · last: ${S.lastBackup?esc(new Date(S.lastBackup).toLocaleDateString()):'never'}.</span><button class="btn sm dark" id="bk-now">Back up now</button></div>`:''}
-  ${!S.ai&&!empty&&items.length>=3?`<div class="note slim" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Smart styling: on-device AI that learns your taste (free, 90 MB once).</span><button class="btn sm dark" id="ai-invite">Turn on</button></div>`:AI.msg&&S.ai?`<p class="small muted" id="ai-today" style="margin:-6px 0 14px">${esc(AI.msg)}${AI.pct&&AI.pct<1&&!AI.model?' '+Math.round(AI.pct*100)+'%':''}</p>`:''}
+  ${backupNag()?`<div class="note slim" style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Backup due</span><button class="btn sm dark" id="bk-now">Back up now</button></div>`:''}
   </div>`;
   {const dk=el.querySelector('.dk'),dots=[...el.querySelectorAll('[data-dh]')];if(dhDay!==today){dhDay=today;dhIdx=0}
    const go=(i,sm)=>dk.scrollTo({left:-i*dk.clientWidth*(getComputedStyle(dk).direction==='rtl'?1:-1),behavior:sm?'smooth':'auto'});
@@ -1290,7 +1301,7 @@ function vCloset(){
   $('#view').innerHTML=`<h1 style="margin-bottom:8px">${items.length} item${items.length===1?'':'s'}</h1>
   ${(()=>{const g=greyed(),fx=g.filter(i=>i.orig).length,nx=g.length-fx;return g.length?`<div class="note" id="grey-note" style="margin-bottom:8px;display:grid;gap:6px"><span><strong>${g.length} photo${g.length>1?'s':''} may look greyer than the real thing</strong> (a bug in the photo enhance, now fixed).${fx?` ${fx} can be fixed from the original photo.`:''}${nx?` ${nx} saved without an original ${nx>1?'are':'is'} marked "New photo?": use Replace photo on ${nx>1?'them':'it'}.`:''}</span>${fx?`<div class="row"><button class="btn sm dark" id="grey-fix">Fix ${fx} photo${fx>1?'s':''}</button><span class="small muted" id="grey-msg"></span></div>`:''}</div>`:''})()}
   <div class="chips" role="group" aria-label="Filter">${f.map(([k,l])=>`<button data-f="${k}" aria-pressed="${filter===k}">${l} <span class="muted">${k==='all'?items.length:k==='dirty'?items.filter(i=>i.dirty).length:items.filter(i=>i.type===k).length}</span></button>`).join('')}</div>
-  ${list.length?`<div class="grid">${list.map(i=>{const lim=S.limits[i.type];return `<button class="card ${i.dirty?'dirty':''}" data-id="${esc(i.id)}" data-type="${i.type}">${i.dirty?'<span class="flag">Dirty</span>':i.enh===true&&!i.orig&&!i.sample?'<span class="flag">New photo?</span>':''}<div class="im"><img src="${esc(i.img)}" alt="" loading="lazy"></div><span class="nm">${esc(i.name)}</span><span class="meta"><span class="dot" style="background:${esc(i.color)}"></span>${FORM[i.formality]} · ${WARM[i.warmth].toLowerCase()}</span>${lim>0?`<span class="meta">Worn ${i.wears||0} of ${lim}</span><span class="bar"><i style="width:${Math.min(100,(i.wears||0)/lim*100)}%"></i></span>`:''}</button>`}).join('')}</div>`
+  ${list.length?`<div class="grid">${list.map(i=>{const lim=S.limits[i.type];return `<button class="card ${i.dirty?'dirty':''}" data-id="${esc(i.id)}" data-type="${i.type}">${i.dirty?'<span class="flag">Dirty</span>':i.enh===true&&!i.orig&&!i.sample?'<span class="flag">New photo?</span>':''}<div class="im"><img src="${esc(i.img)}" alt="" loading="lazy"></div><span class="nm">${esc(i.name)}</span><span class="meta"><span class="dot" style="background:${esc(i.color)}"></span>${FORM[i.formality]} · ${WARM[i.warmth].toLowerCase()}</span>${lim>0?`<span class="bar" title="Worn ${i.wears||0} of ${lim}"><i style="width:${Math.min(100,(i.wears||0)/lim*100)}%"></i></span>`:''}</button>`}).join('')}</div>`
     :`<div class="empty"><h2>${items.length?'Nothing here.':'Start your closet.'}</h2><p class="muted">Take one photo per item on a plain background, laid flat or on a hanger.</p><button class="btn pri" id="add2">Add item</button>${items.length?'':'<button class="btn" id="smp">Try with a sample closet</button>'}</div>`}`;
   const gf=$('#grey-fix');gf&&(gf.onclick=async()=>{gf.disabled=true;const m=$('#grey-msg');const r=await fixGreyed(t=>m.textContent=t);toast(r.fail?`Fixed ${r.n-r.fail}, ${r.fail} could not be redone (try again with internet).`:`Fixed ${r.n} photo${r.n>1?'s':''}`);clearPlans();saveST();render()});
   document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;render()});
@@ -1427,15 +1438,14 @@ function vHistory(){
   const most=[...items].filter(i=>i.totalWears).sort((a,b)=>b.totalWears-a.totalWears).slice(0,5);const mx=most[0]?most[0].totalWears:1;
   const never=real.filter(i=>!i.totalWears&&Date.now()-(i.created||0)>14*864e5);
   const SI=shopIdeas(),P=S.pal&&SEASONS[S.pal.season];
-  $('#view').innerHTML=`<h1 style="margin-bottom:4px">History</h1><p class="muted small" style="margin-bottom:10px">${logged} outfit${logged===1?'':'s'} logged in the last 30 days. Tap a day to see it.</p>
+  $('#view').innerHTML=`<h1 style="margin-bottom:4px">History</h1><p class="muted small" style="margin-bottom:10px">${logged} outfit${logged===1?'':'s'} in 30 days</p>
   <div class="cal">${['M','T','W','T','F'].map(d=>`<span class="cw">${d}</span>`).join('')}${days.filter(k=>isWork(fromKey(k))).map(k=>{const l=look(k),d=fromKey(k);return `<button class="cd ${k===today?'now':''} ${k>today?'fut':''}" data-day="${k}" ${l?'':'disabled'} aria-label="${esc(d.toDateString())}"><span>${d.getDate()===1||k===days[0]?esc(d.toLocaleDateString(undefined,{month:'short'}))+' ':''}${d.getDate()}</span>${l&&l.pick?`<img src="${esc(l.pick.img)}" alt="">`:''}</button>`}).join('')}</div>
-  <p class="small muted" style="margin:8px 0 0">Suggestions avoid repeating the same top and bottom within 7 days.</p>
   <h2 style="margin:18px 0 8px">Most worn</h2>${most.length?`<div class="list">${most.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong class="small">${esc(i.name)}</strong><div class="bar" style="margin-top:4px"><i style="width:${i.totalWears/mx*100}%;background:var(--acc)"></i></div></div><span class="small">${i.totalWears}×</span></div>`).join('')}</div>`:'<p class="muted small">Nothing logged yet.</p>'}
-  <h2 style="margin:18px 0 8px">Never worn</h2>${never.length?`<div class="list">${never.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong class="small">${esc(i.name)}</strong><div class="small muted">Added ${esc(new Date(i.created).toLocaleDateString())}</div></div><span></span></div>`).join('')}</div><p class="small muted" style="margin-top:6px">Picks give these a small boost. If you never reach for one, consider removing it.</p>`:'<p class="muted small">Everything has been worn at least once (items added in the last 2 weeks are not counted).</p>'}
+  <h2 style="margin:18px 0 8px">Never worn</h2>${never.length?`<div class="list">${never.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong class="small">${esc(i.name)}</strong><div class="small muted">Added ${esc(new Date(i.created).toLocaleDateString())}</div></div><span></span></div>`).join('')}</div>`:'<p class="muted small">None</p>'}
   <h2 style="margin:18px 0 8px">Shopping ideas</h2>
-  ${SI.best.length?`<p class="small muted" style="margin-bottom:6px">${P?'From your colours, these':'These'} would add the most new outfits:</p><div class="list">${SI.best.map(x=>`<div class="li"><span style="width:44px;height:44px;border-radius:8px;background:${esc(x.h)};border:1px solid var(--line)"></span><div><strong class="small">${esc(x.t)}</strong><div class="small muted">Goes with ${x.k} of your ${x.of} ${x.what}</div></div><span></span></div>`).join('')}</div>`:''}
-  ${SI.gaps.length?`<ul class="small" style="margin:10px 0 0;padding-left:18px">${SI.gaps.map(g=>`<li><strong>${esc(g.t)}.</strong> ${esc(g.why)}</li>`).join('')}</ul>`:'<p class="muted small" style="margin-top:8px">No obvious gaps.</p>'}
-  ${P?`<h2 style="margin:18px 0 8px">Your colours</h2><p class="small" style="margin-bottom:6px"><strong>${esc(P.name)}.</strong> ${esc(P.tip)}</p><div>${P.good.map(c=>swatch(c[1],c[0])).join('')}</div><p class="small muted" style="margin:4px 0 6px">Go easy on:</p><div>${P.avoid.map(c=>swatch(c[1],c[0])).join('')}</div>`:`<p class="small muted" style="margin-top:14px">Add a face photo in Settings, Your colours, to get ideas in colours that suit you.</p>`}`;
+  ${SI.best.length?`<div class="list">${SI.best.map(x=>`<div class="li"><span style="width:44px;height:44px;border-radius:8px;background:${esc(x.h)};border:1px solid var(--line)"></span><div><strong class="small">${esc(x.t)}</strong><div class="small muted">Goes with ${x.k} of your ${x.of} ${x.what}</div></div><span></span></div>`).join('')}</div>`:''}
+  ${SI.gaps.length?`<ul class="small" style="margin:10px 0 0;padding-left:18px">${SI.gaps.map(g=>`<li><strong>${esc(g.t)}.</strong> ${esc(g.why)}</li>`).join('')}</ul>`:''}
+  ${P?`<h2 style="margin:18px 0 8px">Your colours</h2><p class="small" style="margin-bottom:6px"><strong>${esc(P.name)}.</strong> ${esc(P.tip)}</p><div>${P.good.map(c=>swatch(c[1],c[0])).join('')}</div><p class="small muted" style="margin:4px 0 6px">Go easy on:</p><div>${P.avoid.map(c=>swatch(c[1],c[0])).join('')}</div>`:''}`;
   document.querySelectorAll('.cd[data-day]').forEach(b=>b.onclick=()=>{const k=b.dataset.day,l=look(k);if(!l)return;
     sheet(`<div class="hd"><h2>${esc(fromKey(k).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))}</h2><button class="x" data-close aria-label="Close">×</button></div><div class="list">${l.its.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong>${esc(i.name)}</strong><div class="small muted">${TYPES[i.type].label}</div></div><span></span></div>`).join('')}</div>`)});
 }
@@ -1443,11 +1453,11 @@ function vHistory(){
 /* ----- Laundry ----- */
 function vLaundry(){
   const dirty=items.filter(i=>i.dirty),near=items.filter(i=>!i.dirty&&S.limits[i.type]>1&&(i.wears||0)>=S.limits[i.type]-1);
-  $('#view').innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:18px"><div><div class="big">${dirty.length}</div><p class="muted">item${dirty.length===1?'':'s'} in the laundry, left out of suggestions</p>${lowClean().length?`<p style="color:var(--acc);font-weight:600;margin-top:4px">${esc(lowClean().join(', '))}.</p>`:''}</div>
+  $('#view').innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:18px"><div><div class="big">${dirty.length}</div><p class="muted">in the laundry</p>${lowClean().length?`<p style="color:var(--acc);font-weight:600;margin-top:4px">${esc(lowClean().join(', '))}.</p>`:''}</div>
   <button class="btn pri" id="ldone" ${dirty.length||items.some(i=>i.wears)?'':'disabled'}>Laundry done</button></div>
   ${dirty.length?`<div class="list">${dirty.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong>${esc(i.name)}</strong><div class="small muted">Worn ${i.wears||0}× · last ${i.lastWorn?esc(fromKey(i.lastWorn).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})):'unknown'}</div></div><button class="btn sm" data-clean="${esc(i.id)}">Clean</button></div>`).join('')}</div>`:'<div class="note">Everything is clean.</div>'}
   ${near.length?`<h3 style="margin:24px 0 10px">One more wear left</h3><div class="list">${near.map(i=>`<div class="li"><img src="${esc(i.img)}" alt=""><div><strong>${esc(i.name)}</strong><div class="small muted">Worn ${i.wears} of ${S.limits[i.type]}</div></div><button class="btn sm ghost" data-dirty="${esc(i.id)}">Dirty now</button></div>`).join('')}</div>`:''}
-  <p class="small muted" style="margin-top:22px">"Laundry done" marks everything clean and resets wear counts. Wear limits per type are in Settings.</p>`;
+`;
   $('#ldone').onclick=()=>{const snap=laundryAll();render();toast('All clean',()=>{snap.forEach(s=>{const it=byId(s.id);if(it){it.wears=s.wears;it.dirty=s.dirty;putItem(it)}});render()})};
   document.querySelectorAll('[data-clean]').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.clean);it.dirty=false;it.wears=0;putItem(it);render()});
   document.querySelectorAll('[data-dirty]').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.dirty);it.dirty=true;putItem(it);render()});
