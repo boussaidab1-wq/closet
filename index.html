@@ -806,7 +806,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-26 type-1';
+const APPV='2026-12-26 pray-2';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -1167,8 +1167,9 @@ function prayerTimes(date,lat,lon){const D=Math.PI/180,tz=-date.getTimezoneOffse
   return [['Fajr','الفجر',a(at(19,5/24,1))],['Sunrise','الشروق',a(at(.833,6/24,1))+1/60],['Dhuhr','الظهر',a(noon(.5))+5/60],['Asr','العصر',a(asr(13/24))],['Maghrib','المغرب',a(at(.833,18/24))+5/60],['Isha','العشاء',a(at(17,18/24))]]}
 const hm=h=>{const m=Math.round(h*60);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
 function hijri(date){const d=new Date(date);d.setDate(d.getDate()+(S.hijriAdj||0));d.setHours(12);try{return new Intl.DateTimeFormat('ar-MA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(d)}catch{return ''}}
-function prayerHtml(k){if(!S.place||S.place.lat==null)return '';const d=fromKey(k),P=prayerTimes(d,S.place.lat,S.place.lon),isT=k===dkey(),now=new Date(),h=now.getHours()+now.getMinutes()/60;
-  const nx=isT?P.findIndex(x=>x[0]!=='Sunrise'&&x[2]>h):-1;
+function prayerHtml(){/* always the real day, whatever outfit day is shown; after Isha it shows tomorrow with Fajr next */
+  if(!S.place||S.place.lat==null)return '';const now=new Date(),h=now.getHours()+now.getMinutes()/60;let d=fromKey(dkey()),P=prayerTimes(d,S.place.lat,S.place.lon);
+  let nx=P.findIndex(x=>x[0]!=='Sunrise'&&x[2]>h);if(nx<0){d=addDays(d,1);P=prayerTimes(d,S.place.lat,S.place.lon);nx=0}
   return `<section class="pray" aria-label="Prayer times"><div class="hj" lang="ar" dir="rtl">${esc(hijri(d))}</div><div class="pt">${P.map((x,i)=>`<div class="${i===nx?'nx':''}"><small>${x[0]}</small><b>${hm(x[2])}</b></div>`).join('')}</div></section>`}
 /* du'a when dressing and leaving home, after "Wearing this" */
 function duaSheet(){sheet(`<div class="hd"><h2>Before you go</h2><button class="x" data-close aria-label="Close">×</button></div>
@@ -1201,7 +1202,7 @@ function vToday(){
   const dh=dhikrToday();
   el.innerHTML=`
   <section class="dhikr" aria-label="Morning adhkar, swipe for the next"><div class="dk" lang="ar" dir="rtl">${dh.map((d,i)=>{const n=dhCount(d[1]),c=dhC(i);return `<div data-dc="${i}"><p class="dt">${esc(d[0])}</p><p class="dm">${esc(d[1])} · ${esc(d[2])} <span class="cnt ${c>=n?'ok':''}" data-cnt="${i}">${c>=n?'✓':c+'/'+n}</span></p></div>`}).join('')}</div><div class="dots">${dh.map((d,i)=>`<button data-dh="${i}" aria-label="Dhikr ${i+1}" aria-current="${i===dhIdx}" class="${dhC(i)>=dhCount(d[1])?'ok':''}"></button>`).join('')}${dh.every((d,i)=>dhC(i)>=dhCount(d[1]))?'<span class="dhdone">✓ أذكار الصباح</span>':''}</div><p class="dhhint">Tap to count</p></section>
-  ${prayerHtml(k)}
+  ${prayerHtml()}
   <div class="row" style="justify-content:space-between;margin-bottom:6px"><div class="seg" role="group" aria-label="Day"><button aria-pressed="${dayView==='today'}" data-day="today">Today</button><button aria-pressed="${dayView==='tomorrow'}" data-day="tomorrow">${NXC}</button></div></div>
   <section class="wx ${w?'scene sky-'+sky(w.code)+(cold?' cold':''):''}">${w?wxScene(sky(w.code),cold):''}${wxHtml}</section>
   ${w&&w.src==='live'?hourlyHtml(k):''}
@@ -1636,6 +1637,7 @@ async function takeShared(){if(!location.hash.startsWith('#shared'))return;histo
   sheet(`<div class="hd"><h2>Use this picture for…</h2><button class="x" data-close aria-label="Close">×</button></div><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(84px,1fr))"><button class="card" data-sh="new"><div class="im" style="display:flex;align-items:center;justify-content:center;font-size:30px">+</div><span class="nm">New item</span></button>${list.map(i=>`<button class="card" data-sh="${esc(i.id)}"><div class="im"><img src="${esc(i.img)}" alt=""></div><span class="nm">${esc(i.name)}</span></button>`).join('')}</div>`);
   $('#sheet-body').querySelectorAll('[data-sh]').forEach(b=>b.onclick=async()=>{const id=b.dataset.sh;openItem(id==='new'?null:byId(id));await usePhotoFile(f)})}
 addEventListener('hashchange',()=>{if(location.hash.startsWith('#shared'))takeShared()});
+setInterval(()=>{const e=document.querySelector('.pray');if(e&&!document.hidden)e.outerHTML=prayerHtml()},60000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e));
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);
   if(m&&m[1]!==APPV&&sessionStorage.getItem('closet.upd')!==m[1]){sessionStorage.setItem('closet.upd',m[1]);location.replace(location.pathname+'?v='+encodeURIComponent(m[1])+location.hash)}}catch{}}
