@@ -350,7 +350,7 @@ dialog{border-radius:22px}
 .dhikr .cnt{display:inline-block;margin-inline-start:6px;background:#ffffff22;color:#f6f0e2;border-radius:99px;padding:0 8px;font-weight:600;font-family:Inter,system-ui,sans-serif;font-size:11px}
 .dhikr .cnt.ok{background:#e3cf98;color:#123628}
 .dhikr .dots button.ok{background:#9fe0b8;opacity:1}
-.dots{position:relative}.dhdone{position:absolute;right:14px;top:50%;transform:translateY(-50%);margin:0;white-space:nowrap;font-size:12px;color:#9fe0b8;font-family:Amiri,serif}
+.dots{position:relative}.dhdone{position:absolute;left:14px;top:50%;transform:translateY(-50%);margin:0;white-space:nowrap;font-size:12px;color:#9fe0b8;font-family:Amiri,serif}
 .dhhint{display:none}
 .pray{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:5px 10px;margin:0 0 8px}
 .pray .hj{font-family:Amiri,serif;font-size:13px;white-space:nowrap;color:var(--ink)}
@@ -814,7 +814,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-31 wx-3';
+const APPV='2026-12-31 wx-4';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
