@@ -6,7 +6,7 @@
 #   KEYSTORE, KEYSTORE_PASS  the signing key. It is private and must never be committed.
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION_CODE=1 VERSION_NAME=1.0
+VERSION_CODE=2 VERSION_NAME=1.1
 B=$(mktemp -d); trap 'rm -rf "$B"' EXIT
 mkdir -p "$B/gen" "$B/cls" "$B/dex"
 aapt2 compile --dir res -o "$B/res.zip"

@@ -8,6 +8,12 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
         </intent>
+        <!-- an installed web app only answers for its own address, so the line above does not find it -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" android:host="boussaidab1-wq.github.io" />
+        </intent>
     </queries>
     <application
         android:allowBackup="false"

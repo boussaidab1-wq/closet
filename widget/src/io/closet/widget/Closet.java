@@ -6,7 +6,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
 
-/** Opens the Closet web app: the installed one if there is one, else the browser. */
+/** Opens the Closet web app: the installed one if there is one, else Chrome (it holds the clothes), else the default browser. */
 final class Closet {
     static final String URL = "https://boussaidab1-wq.github.io/closet/";
 
@@ -22,6 +22,7 @@ final class Closet {
                 i.setPackage(r.activityInfo.packageName);
                 break;
             }
+            if (r.activityInfo.packageName.equals("com.android.chrome")) i.setPackage("com.android.chrome");
         }
         return i;
     }
