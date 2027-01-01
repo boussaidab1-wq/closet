@@ -814,7 +814,7 @@ function sysSpeak(lines,done){const ss=window.speechSynthesis;if(!ss){toast('Rea
   const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));const v=(S.sysVoice&&vs.find(v=>v.name===S.sysVoice))||vs.find(v=>!v.localService&&/google|natural|neural/i.test(v.name))||vs.find(v=>/natural|neural|google|samantha|daniel|premium|enhanced/i.test(v.name))||vs[0];
   ss.cancel();let i=0;const next=()=>{if(!speaking||i>=lines.length){done();return}const u=new SpeechSynthesisUtterance(lines[i++]);if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1;u.onend=()=>setTimeout(next,250);u.onerror=done;ss.speak(u)};next();
   ttsStop=()=>ss.cancel()}
-const APPV='2026-12-31 wx-4';
+const APPV='2027-01-01 widget-1';
 const ttsCache=new Map();let playId=0,AU=null,warmT=null;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),ms))]);
@@ -1503,6 +1503,8 @@ function vSetup(){
     <div class="row"><button class="btn sm" id="reproc" type="button">Redo all cut-outs</button><span class="small muted" id="reproc-msg">${items.filter(i=>i.orig&&!i.keepBg).length} can be redone</span></div>
     <div class="row"><button class="btn sm" id="recls" type="button">Check all item types</button><span class="small muted" id="recls-msg"></span></div></details>
   <details class="more"><summary>Wears before laundry</summary><div class="lim">${Object.entries(TYPES).map(([k,v])=>`<label class="f">${v.label}<input type="number" min="0" max="99" inputmode="numeric" data-lim="${k}" value="${S.limits[k]}"></label>`).join('')}</div><p class="muted small">0 = never.</p></details>
+  <details class="more" id="w-box"><summary>Home screen widget</summary>${/Android/i.test(navigator.userAgent)?'':'<p class="small muted">The widget is for Android phones.</p>'}<ol class="small how"><li><a href="${WAPK}" download>Download the widget app</a>, open the file and allow the install.</li><li>Tap Connect below.</li><li>Hold an empty spot on your home screen, tap <strong>Widgets</strong> and pick <strong>Closet widget</strong>.</li></ol>
+    <div class="row"><button class="btn sm dark" id="w-go" type="button">${S.widget?'Update now':'Connect'}</button>${S.widget?'<button class="btn sm ghost" id="w-off" type="button">Turn off</button>':''}<span class="small muted">${S.widget&&S.widgetAt?'Last sent '+esc(new Date(S.widgetAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''}</span></div></details>
   <details class="more"><summary>Notifications</summary><label class="sw2"><input type="checkbox" id="rem" ${S.remind?'checked':''}> Notify me at leave time and in the evening</label></details>
   <details class="more"><summary>Backup file and data</summary><div class="row"><button class="btn sm" id="exp">Save a backup file</button><button class="btn sm" id="impb">Restore from backup</button></div>
     <div class="row">${items.some(i=>i.sample)?'<button class="btn sm" id="rms">Remove sample items</button>':'<button class="btn sm" id="ads">Add sample items</button>'}<button class="btn sm ghost" id="wipe">Delete everything</button></div></details>
@@ -1511,6 +1513,7 @@ function vSetup(){
     <p class="small muted">Prayer times use the Moroccan method (Fajr 19°, Isha 17°) and match the Ministry of Habous to about a minute.</p></details>
   <details class="more"><summary>Look</summary><label class="sw2"><input type="checkbox" id="s-classic" ${S.classic?'checked':''}> Classic look (the bigger design from before)</label></details>
   <p class="muted small" style="margin-top:14px">App version ${APPV}</p>`;
+  $('#w-go').onclick=()=>widgetSync(true);{const o=$('#w-off');if(o)o.onclick=()=>{S.widget=false;saveS();render()}}
   $('#s-dua').onchange=e=>{S.dua=e.target.checked;saveS()};$('#s-hij').onchange=e=>{S.hijriAdj=+e.target.value;saveS()};
   $('#s-classic').onchange=e=>{S.classic=e.target.checked;saveS();document.getElementById('premium').disabled=S.classic;render()};
   $('#cp-url').onclick=async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);toast('Copied: '+u)}catch{toast(u)}};
@@ -1637,6 +1640,51 @@ function tick(){const now=new Date(),k=dkey(now),h=now.getHours();ST.notified[k]
   if(h>=S.eveningHour&&h<23&&isWork(addDays(now,1)))fire('pm','Is tomorrow important?',(lowClean().length?lowClean().join(', ')+'. ':'')+'Tap to tell Closet if you need a more professional outfit.');
   if(route==='today'&&dayView==='today'&&h>=S.eveningHour&&!n.flip){n.flip=1;dayView='tomorrow';render()}}
 
+/* ----- home screen widget (the small Android app in /widget) ----- */
+/* This page cannot write to the widget by itself: it hands the outfit over with an intent: link, which Chrome only allows right after a tap.
+   So while the widget is on, the first tap after something changed sends today's and the next work day's outfit. The pictures never leave the phone. */
+const WPK='io.closet.widget',WAPK='closet-widget.apk',wPic={};
+function trimmed(im){/* cut away the empty border so the piece is as big as possible in the widget */
+  const k=Math.min(1,640/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas'),W=c.width=Math.max(1,Math.round(im.naturalWidth*k)),H=c.height=Math.max(1,Math.round(im.naturalHeight*k)),x=c.getContext('2d',{willReadFrequently:true});
+  x.drawImage(im,0,0,W,H);const a=x.getImageData(0,0,W,H).data;let l=W,r=-1,t=H,b=-1;
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++)if(a[(j*W+i)*4+3]>24){if(i<l)l=i;if(i>r)r=i;if(j<t)t=j;if(j>b)b=j}
+  if(r<l)return c;const o=document.createElement('canvas');o.width=r-l+1;o.height=b-t+1;o.getContext('2d').drawImage(c,-l,-t);return o}
+async function widgetPiece(it){const sig=it.type+it.img.length;if(wPic[it.id]&&wPic[it.id].sig===sig)return wPic[it.id].b;
+  const src=await loadImg(it.img),im=trimmed(src),iw=im.width,ih=im.height,rot=it.type==='shoes'&&src.naturalWidth>src.naturalHeight*1.2/* as on Today */,w=rot?ih:iw,h=rot?iw:ih,k=Math.min(1,(it.type==='shoes'?220:320)/h,420/w);
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));const x=c.getContext('2d');x.imageSmoothingQuality='high';
+  x.translate(c.width/2,c.height/2);if(rot)x.rotate(Math.PI/2);x.drawImage(im,-iw*k/2,-ih*k/2,iw*k,ih*k);
+  const b=c.toDataURL('image/webp',.82).split(',')[1];wPic[it.id]={sig,b};return b}
+function widgetDays(){const now=new Date(),t=dkey(now),n=dkey(nextWork(now)),out=[];
+  for(const k of isWork(now)?[t,n]:[n]){
+    /* the next day is only a preview until today is logged, so it is not saved: today's wear can still change it */
+    const p=k===t||ST.worn[t]||!isWork(now)||now.getHours()>=S.eveningHour||planValid(ST.plan[k],k)?getPlan(k):makePlan(k,0);
+    if(p&&ST.worn[k])restoreWorn(p,k);const o=p&&(p.outfits[p.sel]||p.outfits[0]),d={k,worn:!!ST.worn[k]};
+    if(o)d.ids=Object.fromEntries(['top','layer','outer','bottom','shoes'].filter(r=>o.ids[r]&&byId(o.ids[r])).map(r=>[r,o.ids[r]]));
+    const w=dayWeather(k);if(w)d.w=w.src==='live'?{max:w.max,min:w.min,rain:w.rain,code:w.code}:{max:w.t,rain:w.rain,code:w.code,man:true};
+    out.push(d)}
+  return out}
+const widgetSig=days=>JSON.stringify([S.place&&[S.place.lat,S.place.lon],S.morningHour,S.leaveHour,S.eveningHour,days.map(d=>[d.k,d.worn,d.ids,d.w&&d.w.man?d.w:0,Object.values(d.ids||{}).map(id=>byId(id).img.length)])]);
+async function widgetLink(days,hello){const pieces={};for(const d of days)for(const id of Object.values(d.ids||{}))if(!pieces[id])pieces[id]=await widgetPiece(byId(id));
+  const o={v:1,m:S.morningHour,l:S.leaveHour,e:S.eveningHour,days,pieces};if(S.place){o.lat=S.place.lat;o.lon=S.place.lon}
+  const u8=new TextEncoder().encode(JSON.stringify(o));let b='';for(let i=0;i<u8.length;i+=32768)b+=String.fromCharCode(...u8.subarray(i,i+32768));
+  const d=btoa(b).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return `intent://update#Intent;scheme=closetwidget;package=${WPK};S.d=${d};${hello?'S.hello=1;':''}S.browser_fallback_url=${encodeURIComponent(location.origin+location.pathname+'#nowidget')};end`}
+let wBusy=false;
+async function widgetSync(hello){if(wBusy)return;wBusy=true;
+  try{const days=widgetDays(),sig=widgetSig(days);if(!hello&&sig===S.widgetSig)return;
+    const u=await widgetLink(days,hello);if(!hello&&document.visibilityState!=='visible')return;
+    S.widget=true;S.widgetSig=sig;S.widgetAt=Date.now();saveS();location.href=u}
+  catch(e){console.warn('widget',e);if(hello)toast('The outfit could not be sent to the widget.')}finally{wBusy=false}}
+document.addEventListener('click',e=>{if(!S.widget||!items.length||!e.isTrusted||e.target.closest('input,select,textarea,label,summary,#listen,#own,[id^=w-]'))return;
+  /* wait for what the tap does; skip if it opened a picker or another app */
+  setTimeout(()=>{if(document.visibilityState==='visible'&&document.hasFocus()&&(!dlg.open||$('#sheet-body .duas')))widgetSync()},700)});
+function widgetSheet(){route='today';history.replaceState(null,'',location.pathname+'#today');nav();
+  sheet(`<div class="hd"><h2>Home screen widget</h2><button class="x" data-close aria-label="Close">×</button></div><p class="muted small">Send your outfit and weather to the widget. After this, Closet keeps it up to date when you use the app.</p><div class="row"><button class="btn pri" id="w-send">Connect the widget</button></div>`);
+  $('#w-send').onclick=()=>{closeSheet();widgetSync(true)}}
+function widgetMissing(){S.widget=false;S.widgetSig='';saveS();history.replaceState(null,'',location.pathname+'#setup');nav();toast('The widget app is not installed on this phone yet.')}
+const widgetHash=()=>{if(location.hash==='#widget')widgetSheet();else if(location.hash==='#nowidget')widgetMissing()};
+addEventListener('hashchange',widgetHash);
+
 /* ----- boot ----- */
 addEventListener('hashchange',nav);
 /* a picture shared to Closet from Gemini or the gallery (installed app only): the service worker keeps it, then you pick the item */
@@ -1653,7 +1701,7 @@ async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?
   if(m&&m[1]!==APPV&&sessionStorage.getItem('closet.upd')!==m[1]){sessionStorage.setItem('closet.upd',m[1]);location.replace(location.pathname+'?v='+encodeURIComponent(m[1])+location.hash)}}catch{}}
 setTimeout(checkUpdate,1500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});window.__closet={palette,colourName,harmonyItems,loadImg,hsl,enhance,mainCol};
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'){armAutoBackup();await loadWeather();if(route==='today')render()}});
-(async()=>{await loadItems();setTimeout(takeShared,300);if(S.engine!==ENGINE){clearPlans();saveST();S.engine=ENGINE;saveS()}
+(async()=>{await loadItems();setTimeout(takeShared,300);setTimeout(widgetHash,400);if(S.engine!==ENGINE){clearPlans();saveST();S.engine=ENGINE;saveS()}
   if(!S.cfix4){for(const it of items){if(it.sample||it.type!=='shoes')continue;try{const im=await loadImg(it.img),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);const pal=palette(c,'shoes');if(pal){it.colors=pal;it.color=mainCol(pal,'shoes');autoRename(it);await putItem(it)}}catch(e){console.warn(e)}}S.cfix4=1;saveS();clearPlans();saveST()}if(!S.cfix3){const AU=AUTO_NAMES;
   for(const it of items){const m=it.name&&it.name.match(/^(.+?) (top|bottom|layer|outerwear|shoes)( \d+)?$/i);if(!m||!AU.has(m[1])||!it.color)continue;const nn=colourName(it.color);if(nn!==m[1]){it.name=nn+' '+m[2]+(m[3]||'');await putItem(it)}}
   S.cfix3=1;saveS()}if(!S.cfix2){const auto=new Set(['Black','White','Grey','Charcoal','Navy','Blue','Light blue','Denim','Green','Dark green','Olive','Khaki','Beige','Brown','Dark brown','Burgundy','Red','Pink','Yellow','Mustard','Orange','Purple','Teal','Lavender','Cream','Light grey','Camel','Taupe','Cognac']);
