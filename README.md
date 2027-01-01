@@ -5,3 +5,4 @@ A morning outfit planner web app. Photograph each clothing item (the background 
 - Static site, no backend. All photos and data stay in your browser (IndexedDB); use Settings > Backup to save a copy.
 - Weather: [Open-Meteo](https://open-meteo.com) (free, no key).
 - Background removal: [@imgly/background-removal](https://github.com/imgly/background-removal-js), run in the browser.
+- Home screen widget (Android): `closet-widget.apk`, source in `widget/`, built with `widget/build.sh`. Closet hands it the outfit through an `intent:` link on a tap, so the photos stay on the phone. The signing key is kept out of this repo; updates must be signed with the same key.

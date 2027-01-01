@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Closet widget</string>
+    <string name="widget_desc">Today\'s outfit and weather</string>
+    <string name="set_up">Open Closet to send your outfit here</string>
+    <string name="no_outfit">Open Closet for this outfit</string>
+    <string name="outfit_alt">Your outfit</string>
+</resources>
