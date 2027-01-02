@@ -1,0 +1,16 @@
+{
+ "date": "2027-01-02",
+ "name": "Abdelhadi",
+ "leave_hour": 8,
+ "home_hour": 18,
+ "lat": 34.0,
+ "lon": -6.74,
+ "voice": "af_heart",
+ "lines": [
+  "Here's the weather today. It's mostly clear, with a high of 17 and a low of 5 degrees.",
+  "At 8 AM it will be about 5 degrees, but it will feel more like 3, so a cold start.",
+  "By 6 PM it should be around 14, which is chilly.",
+  "It should stay dry."
+ ],
+ "made": "2027-01-02T17:17+00:00"
+}
